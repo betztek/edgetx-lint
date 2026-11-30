@@ -165,6 +165,18 @@ def describe_models(radio, model):
     write(radio, d, "parse-abort.yml",
           nth_sub(model, 'name: ""', 'name: "Ail\\x1d"', 1))
 
+    # Start-up switch warning SB up, in the current format (switchWarning).
+    write(radio, d, "switch-warning.yml",
+          sub(model, "rssiSource: none\r\n",
+              "switchWarning: \r\n   SB:\r\n      pos: up\r\nrssiSource: none\r\n"))
+
+    # The same warning in the read-only legacy key a 2.9 file has
+    # (switchWarningState). 2.10 loads SB up. 2.12.5's legacy reader packs
+    # 3 bits per switch into its 2-bit-per-switch field, so it loads SB mid.
+    leg = sub(model, "semver: 2.10.6", "semver: 2.9.2")
+    write(radio, d, "legacy-switch-warning.yml",
+          sub(leg, "rssiSource: none\r\n", "switchWarningState: Bu\r\nrssiSource: none\r\n"))
+
     # A richer valid model, every block in EdgeTX 2.10.6's own writer format
     # (round-trips byte-identically on that version).
     m = sub(model, name_line, 'name: "Rich"')

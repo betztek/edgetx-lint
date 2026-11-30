@@ -99,7 +99,8 @@ written in YAML, e.g. `P1`, `label` as shown, e.g. `S1`).
 | `logical_switches[]` | Used ones: `index` (1-based), `func`, `def` (writer tokens), `v1`/`v2` decoded by family (switches for AND/OR/XOR/sticky, sources for comparisons, source + raw number for a/x tests, none for timers), `and_switch`, `delay_s`, `duration_s`. |
 | `special_functions[]` | Used ones: `index` (1-based), `switch`, `func`, `def` (writer tokens), `enabled`. |
 | `global_variables[]` | GVars with a name or a non-zero value: `index` (1-based), `name`, `unit` (`%` or `""`), `prec`, `values[]` (`fm` + `value`, or `fm` + `uses_fm`; FMs that just inherit FM0 are left out). |
-| `throttle_warning_disabled`, `switch_warning`, `rssi_alarms` (`disabled`, `warning`, `critical`), `telemetry_sensors[]` (`index`, `label`), `extended_limits`, `helicopter` | As loaded. |
+| `switch_warnings[]` | Start-up switch warnings: `switch`, `position` (writer token, e.g. `up`, `mid`, `down`). Since v0.2.1. `switch_warning` (a string) is deprecated: v0.2.0 read a legacy key, so it is always `""`; it goes away in schema 2. |
+| `throttle_warning_disabled`, `rssi_alarms` (`disabled`, `warning`, `critical`), `telemetry_sensors[]` (`index`, `label`), `extended_limits`, `helicopter` | As loaded. |
 
 ## Not (yet) covered
 

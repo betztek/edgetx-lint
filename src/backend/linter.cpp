@@ -970,6 +970,27 @@ FileResult lintFile(const std::string& path, const Options& opt)
 
   if (!trapDone) versionTrap(s, res.semver, nullptr);
 
+  // Legacy 'switchWarningState' (files from EdgeTX <= 2.9): EdgeTX's reader
+  // unpacks it at 3 bits per switch. Where this build stores switch warnings
+  // in narrower elements (2 bits in 2.12), every warning lands on the wrong
+  // switch/position, e.g. "Fu" (SF up) loads as SH mid on 2.12.5.
+  if (!isRadio) {
+    const YamlNode* swn = nullptr;
+    for (const YamlNode* n = root->u._array.child; n && n->type != YDT_NONE; ++n)
+      if (n->tag && !strcmp(n->tag, "switchWarning")) swn = n;
+    if (swn && swn->type == YDT_ARRAY && swn->size < 3) {
+      for (auto& r : s.recs) {
+        if (r.path != "switchWarningState" || r.value.empty()) continue;
+        addf(Severity::Error, "version-trap", r.line, r.path,
+             "legacy 'switchWarningState: " + r.value + "' is unpacked by EdgeTX " VERSION
+             " at 3 bits per switch, but this version stores " + std::to_string(swn->size) +
+                 " bits per switch: the start-up switch warnings load on the wrong switches/positions",
+             "re-save the model on EdgeTX 2.10/2.11 first (it rewrites the key as 'switchWarning'), "
+             "or replace the line with the 'switchWarning:' block");
+      }
+    }
+  }
+
   // stable order: by line, then rule
   std::stable_sort(res.findings.begin(), res.findings.end(),
                    [](const Finding& a, const Finding& b) { return a.line < b.line; });

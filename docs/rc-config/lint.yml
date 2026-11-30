@@ -1,5 +1,5 @@
 # Drop-in workflow for betztek/rc-config .github/workflows/lint.yml.
-# rc-config runs this exact file (merged via rc-config PR #13); keep both in
+# rc-config runs this exact file (rc-config PRs #13 and #14); keep both in
 # sync when changing it.
 #
 # - `lint` lints each radio against the EdgeTX version it RUNS TODAY.
@@ -8,15 +8,18 @@
 # - `preview` lints the same files against the next EdgeTX release. It never
 #   blocks; version traps show up as annotations before upgrading.
 # - `docs` fails if docs/ is stale (CLAUDE.md: rerun build_docs.py on model or
-#   notes changes and commit the result).
+#   notes changes and commit the result). It installs the same edgetx-lint
+#   release: build_docs.py takes its facts from `edgetx-lint describe`
+#   (scripts/facts.py), with the EdgeTX version in facts.py's EDGETX, which
+#   must match the `lint` matrix.
 # - `ci-ok` is the one check that gates merges. It passes only if every `lint`
 #   leg and `docs` passed. Changing a version or adding a radio (one matrix
 #   line in `lint`, optionally in `preview`) changes nothing else. rc-config is
 #   private on a free plan, so GitHub doesn't enforce it; CLAUDE.md → Git does.
 #
-# Verified 2026-11-26 against main (46d2c51) with the edgetx-lint v0.1.1
+# Verified 2026-11-28 against main (f242d3f) with the edgetx-lint v0.2.0
 # release: every blocking and preview combination gives 0 errors and
-# 0 warnings, and build_docs.py reproduces docs/ with no diff.
+# 0 warnings, and build_docs.py (via edgetx-lint describe) reproduces docs/.
 
 name: lint
 
@@ -40,7 +43,7 @@ jobs:
           - {radio: pocket, edgetx: v2.10.0}
     steps:
       - uses: actions/checkout@v4
-      - uses: betztek/edgetx-lint@v0.1.1
+      - uses: betztek/edgetx-lint@v0.2.0
         with:
           radio: ${{ matrix.radio }}
           edgetx: ${{ matrix.edgetx }}
@@ -59,7 +62,7 @@ jobs:
           - {radio: pocket, edgetx: v2.12.5}
     steps:
       - uses: actions/checkout@v4
-      - uses: betztek/edgetx-lint@v0.1.1
+      - uses: betztek/edgetx-lint@v0.2.0
         with:
           radio: ${{ matrix.radio }}
           edgetx: ${{ matrix.edgetx }}
@@ -75,8 +78,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 -m pip install --quiet pyyaml
+      - name: Install edgetx-lint
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.2.0/scripts/install.sh | bash -s v0.2.0
+          echo "$HOME/.local/edgetx-lint/bin" >> "$GITHUB_PATH"
       - name: Regenerate docs
         run: |
+          python3 scripts/facts.py --check-ci
           python3 scripts/build_docs.py tx16s
           python3 scripts/build_docs.py pocket
       - name: docs/ must match

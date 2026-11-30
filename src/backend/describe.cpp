@@ -865,6 +865,33 @@ J globalVars()
   return arr;
 }
 
+// Start-up switch warnings: the "switchWarning" array (one 2-bit "pos" enum
+// per switch, element index = switch index), read through the schema.
+J switchWarnings()
+{
+  J arr = J::arr();
+  uint32_t ofs = 0;
+  const YamlNode* n = findAttr(S.model, "switchWarning", ofs);
+  if (!n || n->type != YDT_ARRAY) return arr;
+  uint32_t pofs = 0;
+  const YamlNode* pos = findAttr(n, "pos", pofs);
+  if (!pos || pos->type != YDT_ENUM) return arr;
+  for (int i = 0; i < (int)n->elmts && i < switchGetMaxSwitches(); ++i) {
+    // yaml_get_bits() wants the bit offset within the first byte
+    uint32_t b = ofs + (uint32_t)i * n->size + pofs;
+    uint32_t v = yaml_get_bits((uint8_t*)&g_model + (b >> 3), b & 7, pos->size);
+    if (!v) continue;  // no warning for this switch
+    const char* e = yaml_output_enum(v, pos->u._enum.choices);
+    char name[32] = {0};
+    getSwitchName(name, i);
+    J w = J::obj();
+    w.set("switch", uiText(name));
+    w.set("position", e ? e : std::to_string(v));
+    arr.push(w);
+  }
+  return arr;
+}
+
 J describeModel(const std::string& path, const FileResult& r,
                 const std::map<int, MultiProto>& multi, bool haveMulti)
 {
@@ -892,7 +919,10 @@ J describeModel(const std::string& path, const FileResult& r,
   m.set("special_functions", specialFunctions());
   m.set("global_variables", globalVars());
   m.set("throttle_warning_disabled", (bool)g_model.disableThrottleWarning);
-  m.set("switch_warning", tok(S.model, "switchWarningState", &g_model));
+  // deprecated: always "" (switchWarningState is a read-only legacy key);
+  // kept for schema 1, use switch_warnings
+  m.set("switch_warning", "");
+  m.set("switch_warnings", switchWarnings());
   {
     J a = J::obj();
     a.set("disabled", (bool)g_model.disableTelemetryWarning);

@@ -196,6 +196,17 @@ def describe_semantics(radio, tag, name, doc):
         else:
             check(w.get("value") == 0 and "gvar" not in w, f"weight not stored as 0: {w}")
             check("version-trap" in lint_rules(model), "missing version-trap finding")
+    elif name == "switch-warning":
+        sw = model["switch_warnings"]
+        check(sw == [{"switch": "SB", "position": "up"}], f"switch warnings not SB up: {sw}")
+    elif name == "legacy-switch-warning":
+        # EdgeTX 2.12.5's legacy switchWarningState reader packs 3 bits per
+        # switch into a 2-bit-per-switch field: SB up loads as SB mid.
+        sw = model["switch_warnings"]
+        want = "mid" if tag_tuple(tag) >= (2, 12) else "up"
+        check(sw == [{"switch": "SB", "position": want}], f"switch warnings not SB {want}: {sw}")
+        check(("version-trap" in lint_rules(model)) == (want == "mid"),
+              "version-trap finding wrong for legacy switchWarningState")
     elif name == "unknown-key":
         facts = json.dumps({k: v for k, v in model.items() if k != "lint"})
         check("expoWeight" not in facts and "37" not in facts,
