@@ -1,0 +1,17 @@
+{
+  "name": "Trainer ADD 70 % on Ele/Ail (simulate/arm.yml + describe/RADIO-describe)",
+  "note": "Trainer special function on SC down. Radio trainer mix: Ele and Ail ADD 70 %, Rud and Thr OFF.",
+  "steps": [
+    {"note": "student connected, SC up: instructor only",
+     "trainer": {"CH1": 100, "CH2": 100, "CH3": 100, "CH4": 100}, "wait": 0.2,
+     "expect": {"SF3": false, "CH1": 0, "CH2": 0, "CH4": 0}},
+    {"note": "SC down: student adds 70 % on Ele and Ail, nothing on Rud",
+     "switches": {"SC": "down"}, "wait": 0.2,
+     "expect": {"SF3": true, "CH1": 0, "CH2": {"value": 70, "tol": 0.5}, "CH4": {"value": 70, "tol": 0.5}}},
+    {"note": "ADD: instructor and student sum, clipped at 100",
+     "sticks": {"Ele": 50, "Ail": -50}, "wait": 0.2, "expect": {"CH2": 100, "CH4": 20}},
+    {"note": "student stops sending: input invalid after 1 s",
+     "trainer": false, "wait": 0.5, "expect": {"CH2": 100}},
+    {"wait": 0.6, "expect": {"CH2": 50, "CH4": -50}}
+  ]
+}

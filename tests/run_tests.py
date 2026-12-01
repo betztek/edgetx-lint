@@ -13,6 +13,10 @@ tests/fixtures/<radio>/ and checks:
      tests/expected/<tag>/<radio>/describe/<name>.json (tool version masked),
      exit 1 iff the embedded lint has errors, plus semantic checks per fixture.
      describe/ fixtures are inputs for these tests only; the check loop skips them.
+  6. simulate: simulate/ fixtures lint clean; every scenario in SIM_RUNS (tests/fixtures/simulate/*.json on
+     tests/fixtures/<radio>/simulate/*.yml and valid/ models) passes, a
+     scenario with a wrong expectation fails with exit 1 and the right check,
+     and scenario format errors exit 2. Same scenarios on every radio and tag.
 
 usage: run_tests.py --bin-dir DIR [--update]
   DIR holds the `edgetx-lint` dispatcher and/or edgetx-lint-<radio>-<tag>
@@ -29,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures")
@@ -79,6 +84,12 @@ def check_fixtures(radio, tag, exe, expect, update, caught):
         kind = sub.split(os.sep)[0]
         if kind == "describe":
             continue  # describe inputs: see check_describe()
+        if kind == "simulate":
+            # simulate inputs: must lint clean on every tag; see check_simulate()
+            rc, out, err = run([exe, "check", rel])
+            if rc != 0:
+                fail(f"{radio} {tag} {sub}: simulate fixture does not lint clean (rc={rc})\n{out}{err}")
+            continue
 
         rc, out, err = run([exe, "check", "--format", "json", rel])
         if rc == 2:
@@ -304,6 +315,60 @@ def check_describe(radio, tag, exe, update):
         fail(f"{radio} {tag}: describe without files should exit 2 (rc={rc})")
 
 
+# (radio.yml, model, scenario) relative to tests/fixtures/<radio>/ and
+# tests/fixtures/simulate/
+SIM_RUNS = [
+    ("valid/RADIO/radio.yml", "simulate/arm.yml", "arm.json"),
+    ("describe/RADIO-describe/radio.yml", "simulate/arm.yml", "trainer-add.json"),
+    ("valid/RADIO/radio.yml", "valid/model-default.yml", "default.json"),
+]
+
+
+def check_simulate(radio, tag, exe, tmp):
+    base = f"tests/fixtures/{radio}"
+    for rad, model, scen in SIM_RUNS:
+        where = f"{radio} {tag} simulate {scen}"
+        rc, out, err = run([exe, "simulate", "--format", "json", f"{base}/{rad}", f"{base}/{model}",
+                            f"tests/fixtures/simulate/{scen}"])
+        if rc != 0:
+            fail(f"{where}: exit {rc}: {err.strip()}")
+            for s in json.loads(out or '{"scenarios": []}')["scenarios"]:
+                for st in s["steps"]:
+                    for c in st["checks"]:
+                        if not c["ok"]:
+                            print(f"    step {st['step']}: {c['check']} = {c['actual']} (expected {c['expected']})")
+            continue
+        doc = json.loads(out)
+        if doc["tool"]["edgetx"] != tag or doc["tool"]["radio"] != radio:
+            fail(f"{where}: wrong tool block {doc['tool']}")
+        n = sum(len(st["checks"]) for s in doc["scenarios"] for st in s["steps"])
+        if n == 0:
+            fail(f"{where}: no checks ran")
+
+    # a wrong expectation must fail, and name the check
+    with open(os.path.join(FIX, "simulate", "default.json")) as f:
+        scen = json.load(f)
+    scen["steps"][1]["expect"]["CH3"] = 50
+    bad = os.path.join(tmp, "wrong.json")
+    with open(bad, "w") as f:
+        json.dump(scen, f)
+    rc, out, _ = run([exe, "simulate", f"{base}/valid/RADIO/radio.yml", f"{base}/valid/model-default.yml", bad])
+    if rc != 1 or "CH3 = 0.0 (expected 50.0" not in out:
+        fail(f"{radio} {tag} simulate: wrong expectation not reported (rc={rc})\n{out}")
+
+    # scenario format errors are usage errors
+    for broken in ('{"steps": [{"sticks": {"Foo": 1}}]}', '{"steps": [{"expect": {"XX1": 0}}]}',
+                   '{"steps": [{"switches": {"SA": "sideways"}}]}', '{"steps": [', '{"step": []}'):
+        with open(bad, "w") as f:
+            f.write(broken)
+        rc, _, _ = run([exe, "simulate", f"{base}/valid/model-default.yml", bad])
+        if rc != 2:
+            fail(f"{radio} {tag} simulate: scenario {broken!r} should exit 2 (rc={rc})")
+    rc, _, _ = run([exe, "simulate", f"{base}/valid/model-default.yml"])
+    if rc != 2:
+        fail(f"{radio} {tag} simulate: no scenario should exit 2 (rc={rc})")
+
+
 def check_dispatcher(bin_dir, backends):
     disp = os.path.join(bin_dir, "edgetx-lint")
     if not os.access(disp, os.X_OK):
@@ -346,6 +411,8 @@ def main():
         check_fixtures(radio, tag, exe, expect, args.update, caught)
         check_cli(radio, tag, exe)
         check_describe(radio, tag, exe, args.update)
+        with tempfile.TemporaryDirectory() as tmp:
+            check_simulate(radio, tag, exe, tmp)
 
     # Every broken fixture must be expected to fail on at least one tag;
     # check_fixtures() enforces the expectation on each tag that is tested.

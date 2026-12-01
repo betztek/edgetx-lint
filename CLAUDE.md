@@ -66,6 +66,11 @@ ignore or misread.
   `lintFile()`. `raw` tokens come from the schema's own writer callbacks
   (`tok()`), `text` from EdgeTX's `strhelpers` (icon glyphs mapped by
   `uiText()`). Exit 1 if any input has lint errors; facts still printed.
+- `src/backend/simulate.cpp`: `simulate` subcommand, scenario JSON (schema in
+  `docs/SIMULATE.md`) run on EdgeTX's own mixer after the same load as
+  describe. 10 ms cycles: `getSwitchesPosition` → `evalMixes(1)` →
+  `doMixerPeriodicUpdates()`. Exit 1 on a failed expectation, 2 on a bad
+  scenario.
 - Version differences are handled in code with `ETX_VERSION_NUM` (from
   EdgeTX's `stamp.h`), `__has_include`, and SFINAE (`enumHasActive`), never by
   touching EdgeTX.
@@ -100,6 +105,7 @@ edgetx-lint check --radio tx16s --edgetx v2.12.5 MODELS/*.yml RADIO/radio.yml
 edgetx-lint check --radio pocket --format json model01.yml
 edgetx-lint check --radio tx16s --format github --warn-unknown ...
 edgetx-lint describe --radio tx16s --edgetx v2.10.6 --multi Multi.txt RADIO/radio.yml MODELS/*.yml
+edgetx-lint simulate --radio tx16s --edgetx v2.12.5 RADIO/radio.yml MODELS/model16.yml sim/*.json
 edgetx-lint list
 <backend> dump-default model|radio     # EdgeTX's own defaults (fixture source)
 <backend> roundtrip FILE               # what the radio writes back after loading
@@ -107,6 +113,6 @@ edgetx-lint list
 
 ## Out of scope (later)
 
-Mixer behaviour tests (EdgeTX PR #7220 scenarios), simulator screenshots
+Simulator screenshots
 (upstream PR #7668), macOS/Windows builds, Companion codec cross-check (tier 1b, see
 README).

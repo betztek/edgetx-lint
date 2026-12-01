@@ -1,0 +1,9 @@
+{
+  "name": "Default model: sticks to CH1-CH4 (stick mode from radio.yml)",
+  "steps": [
+    {"note": "power-on defaults: centred, throttle idle", "expect": {"CH1": 0, "CH2": 0, "CH3": -100, "CH4": 0}},
+    {"sticks": {"Rud": 100, "Ele": -50, "Thr": 0, "Ail": 33}, "wait": 0.1,
+     "expect": {"CH1": 100, "CH2": -50, "CH3": 0, "CH4": 33}},
+    {"sticks": {"Thr": 100}, "expect": {"CH3": 100, "CH1": {"min": 99}, "CH2": {"max": -49}}}
+  ]
+}

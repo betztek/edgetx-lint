@@ -92,6 +92,8 @@ add_executable(edgetx-lint-backend
   src/backend/main.cpp
   src/backend/linter.cpp
   src/backend/describe.cpp
+  src/backend/simulate.cpp
+  src/backend/json.cpp
   src/backend/schema.cpp
   src/backend/report.cpp
   src/backend/simu_stubs.cpp

@@ -251,6 +251,90 @@ def describe_models(radio, model):
     write(radio, d, "rich.yml", m)
 
 
+def simulate_models(radio, model):
+    """Input for the `simulate` tests: the default model plus arming logic in
+    the standard-plane style (CH3: MAX -100, then Thr REPL while L1), a timer
+    that runs while armed above idle, sounds on arm/disarm and trainer on SC
+    down. SA, SB and SC exist on every radio; SA is 2-position on the Pocket,
+    so the scenarios only use SA up/down. Blocks in 2.10.6's writer format."""
+    d = "simulate"
+    m = sub(model, 'name: ""', 'name: "Arm"')
+    ch3 = " -\r\n   weight: 100\r\n   destCh: 2\r\n"
+    cut = crlf(
+        " -\n"
+        "   weight: -100\n"
+        "   destCh: 2\n"
+        "   srcRaw: MAX\n"
+        "   carryTrim: 0\n"
+        "   mixWarn: 0\n"
+        "   mltpx: ADD\n"
+        "   speedPrec: 0\n"
+        "   offset: 0\n"
+        '   swtch: "NONE"\n'
+        "   flightModes: 000000000\n"
+        "   delayUp: 0\n"
+        "   delayDown: 0\n"
+        "   speedUp: 0\n"
+        "   speedDown: 0\n"
+        '   name: "Cut"\n')
+    m = sub(m, ch3, cut + ch3)
+    i = m.find(ch3.encode())
+    tail = m[i:]
+    tail = sub(tail, "   mltpx: ADD", "   mltpx: REPL")
+    tail = sub(tail, '   swtch: "NONE"', '   swtch: "L1"')
+    m = m[:i] + tail
+    m = sub(m, "telemetryProtocol: 0", crlf(
+        "timers: \n"
+        "   0:\n"
+        "      start: 300\n"
+        '      swtch: "L3"\n'
+        "      value: 0\n"
+        "      mode: ON\n"
+        "      countdownBeep: 0\n"
+        "      minuteBeep: 1\n"
+        "      persistent: 0\n"
+        "      countdownStart: 0\n"
+        "      showElapsed: 0\n"
+        "      extraHaptic: 0\n"
+        '      name: ""\n'
+        "telemetryProtocol: 0"))
+    m = sub(m, "thrTraceSrc: Thr", crlf(
+        "logicalSw: \n"
+        "   0:\n"
+        "      func: FUNC_STICKY\n"
+        '      def: "L2,SA0"\n'
+        '      andsw: "NONE"\n'
+        "      delay: 0\n"
+        "      duration: 0\n"
+        "   1:\n"
+        "      func: FUNC_EDGE\n"
+        '      def: "SA0,0,-"\n'
+        '      andsw: "NONE"\n'
+        "      delay: 0\n"
+        "      duration: 0\n"
+        "   2:\n"
+        "      func: FUNC_VPOS\n"
+        '      def: "ch(2),-95"\n'
+        '      andsw: "NONE"\n'
+        "      delay: 0\n"
+        "      duration: 0\n"
+        "customFn: \n"
+        "   0:\n"
+        '      swtch: "L1"\n'
+        "      func: PLAY_TRACK\n"
+        '      def: "armed,1,1x"\n'
+        "   1:\n"
+        '      swtch: "!L1"\n'
+        "      func: PLAY_TRACK\n"
+        '      def: "disarm,1,!1x"\n'
+        "   2:\n"
+        '      swtch: "SC2"\n'
+        "      func: TRAINER\n"
+        '      def: "sticks,1"\n'
+        "thrTraceSrc: Thr"))
+    write(radio, d, "arm.yml", m)
+
+
 def radios(radio, rad):
     rad = sub(rad, "manuallyEdited: 0", "manuallyEdited: 0")  # sanity
     os.makedirs(os.path.join(HERE, radio, "valid", "RADIO"), exist_ok=True)
@@ -291,6 +375,7 @@ def main():
     for radio in ("tx16s", "pocket"):
         models(radio, dump(backend_dir, radio, "model"))
         describe_models(radio, dump(backend_dir, radio, "model"))
+        simulate_models(radio, dump(backend_dir, radio, "model"))
         radios(radio, dump(backend_dir, radio, "radio"))
         with open(os.path.join(HERE, radio, "valid", "RADIO", "radio.yml"), "rb") as f:
             describe_radio(radio, f.read())

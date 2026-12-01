@@ -1,0 +1,19 @@
+{
+  "name": "Arming, timer and sounds (simulate/arm.yml)",
+  "note": "L1 sticky armed (set by L2 = SA leaves up, reset by SA up); CH3 = MAX -100, Thr REPL while L1; T1 on L3 (CH3 > -95); SF1/SF2 sounds.",
+  "start": {"switches": {"SA": "down"}, "sticks": {"Thr": -100}},
+  "steps": [
+    {"note": "power on with SA down: not armed, no sounds (disarm is !1x)", "sticks": {"Thr": 100}, "wait": 2,
+     "expect": {"L1": false, "CH3": -100, "fired": [], "T1": {"running": false, "value": 300}}},
+    {"note": "SA up", "sticks": {"Thr": -100}, "switches": {"SA": "up"}, "wait": 1, "expect": {"L1": false, "fired": []}},
+    {"note": "SA down: armed", "switches": {"SA": "down"}, "wait": 1, "expect": {"L1": true, "SF1": true, "fired": ["SF1"]}},
+    {"note": "throttle follows the stick", "sticks": {"Thr": 50}, "wait": 0.5, "expect": {"CH3": 50, "L3": true}},
+    {"note": "timer counts down while above idle", "wait": 3,
+     "expect": {"T1": {"running": true, "value": 297}}},
+    {"note": "idle: timer stops", "sticks": {"Thr": -100}, "wait": 2, "expect": {"T1": {"running": false, "value": 297}}},
+    {"note": "SA up: cut and disarm sound", "sticks": {"Thr": 100}, "switches": {"SA": "up"}, "wait": 1,
+     "expect": {"CH3": -100, "L1": false, "fired": ["SF2"]}},
+    {"note": "other channels are plain sticks", "sticks": {"Rud": 25, "Ele": -25, "Ail": 100}, "wait": 0.2,
+     "expect": {"CH1": 25, "CH2": -25, "CH4": 100, "CH5": 0}}
+  ]
+}
