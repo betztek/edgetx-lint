@@ -19,7 +19,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | v0.2.1 | Released 2026-12-01 (PR #7): `switch_warnings` in describe, `version-trap` for legacy `switchWarningState` on 2.12. rc-config on `@v0.2.1` since rc-config PR #15. |
 | v0.2.2 | Released 2026-12-01 (PR #8): describe radio facts (`board`, `inactivity_timer_min`, `global_functions`, `trainer_mix`). rc-config PR #17 uses them and deletes describe.py. |
 | rc-config step 7 | Rehearsed 2026-12-01 on 2.12.5 stand-ins (rc-config PR #16); tested text-edit tools in rc-config `scripts/step7/` (PR #17). Waits for the 2.12.5 upgrade. |
-| `simulate` | Built 2026-12-01 on branch `claude/edgetx-lint-simulate-plan-buro5o` (not merged, not released; VERSION 0.3.0). rc-config's scenarios (`sim/`, same branch name there) pass on the step-7 rehearsal and fail on today's files. |
+| `simulate` | PR #10 merged, **released in v0.3.0** (2026-12-01). rc-config's scenarios (`sim/`, rc-config PR #18) pass on the step-7 rehearsal and fail on today's files; rc-config CI runs the rehearsal as a non-blocking `rehearsal` job (rc-config PR #19). |
 
 ## Next steps, in order
 
@@ -52,10 +52,11 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    radios under 2.10.x first (the radio rewrites the key as `switchWarning`).
 8. ~~**v0.2.2**~~ released; rc-config PR #17 drops describe.py (merge
    when `ci-ok` is green and the owner says so).
-9. **`simulate` subcommand (mixer tests):** built (see "simulate: state"
-   below). Next: owner review → PR → merge → release v0.3.0 → rc-config adds
-   a `simulate` CI job (non-blocking until step 7 lands, then blocking per
-   model as each step-7 PR merges).
+9. ~~**`simulate` subcommand (mixer tests)**~~ released in v0.3.0 (see
+   "simulate: state" below). rc-config runs `scripts/step7/rehearse.sh` as a
+   non-blocking `rehearsal` CI job. **When step 7 lands:** add a blocking
+   `simulate` leg on the real files (`scripts/simulate.sh <radio> v2.12.5`)
+   per model as its step-7 PR merges, and drop `rehearsal` once all have.
 
 ## Outstanding work (all repos, 2026-12-01)
 
@@ -69,7 +70,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | Import the re-saved zips; confirm the 2.12.5 previews go green | rc-config CLAUDE.md "Importing a zip" |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
-| Claude | `simulate`: PR, release v0.3.0, rc-config CI job | "simulate: state" below |
+| Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI | step 9 above |
 
 ## simulate: state (2026-12-01)
 
@@ -99,8 +100,8 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
   Pocket's `CNT` curve is ±1 %, not ±2 % (CHANGE-PLAN corrected); expo
   applies after trainer input, so a 70 % student arrives as 66.3 % through
   10 % expo (documented in rc-config `sim/README.md`).
-- **Release:** bump is in `VERSION` (0.3.0). The Action is unchanged
-  (check only); rc-config runs simulate from the installed tarball.
+- **Release:** v0.3.0. The Action is unchanged (check only); rc-config runs
+  simulate from the installed tarball (`install.sh v0.3.0`).
 
 ## simulate: plan (proposed 2026-12-01, kept for the reasoning)
 
@@ -236,7 +237,7 @@ says to what the radio loads. A faithful port would keep the bugs below.
   - Parity check and fixtures: a quarter day.
   - rc-config switch-over PR: a quarter day.
 
-## rc-config CI (`docs/rc-config/lint.yml`, live in rc-config via PRs #13 and #14)
+## rc-config CI (`docs/rc-config/lint.yml`, live in rc-config via PRs #13, #14 and #19)
 
 | Job | EdgeTX | In `ci-ok` | Why |
 |---|---|---|---|
@@ -244,6 +245,7 @@ says to what the radio loads. A faithful port would keep the bugs below.
 | `lint` pocket | v2.10.0 | yes | what the Pocket runs |
 | `preview` tx16s, pocket | v2.12.5 | no (`continue-on-error`) | shows version traps before upgrading |
 | `docs` | — | yes | installs edgetx-lint (`install.sh`), `facts.py --check-ci` (its `EDGETX` = the `lint` matrix), `build_docs.py tx16s` + `pocket`, then `git diff --exit-code docs/` |
+| `rehearsal` | v2.12.5 | no (`continue-on-error`) | rc-config `scripts/step7/rehearse.sh`: 2.12.5 stand-ins → step-7 edits → verify.sh → `sim/` scenarios (edgetx-lint `simulate`, v0.3.0) |
 | `ci-ok` | — | — | `needs: [lint, docs]`, `if: always()`. **The one check that gates merges** (by convention: rulesets aren't enforced on a private free-plan repo). |
 
 - **Files linted:** `<radio>/MODELS/*.yml <radio>/RADIO/radio.yml`.
