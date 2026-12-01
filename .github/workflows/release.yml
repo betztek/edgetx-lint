@@ -30,7 +30,7 @@ jobs:
       matrix:
         edgetx: [v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tag matches VERSION
         run: test "v$(cat VERSION)" = "$TAG"
       - run: |
@@ -50,7 +50,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           pattern: dist-*
@@ -90,7 +90,7 @@ jobs:
           - {radio: pocket, edgetx: v2.10.6, files: "tests/fixtures/pocket/valid/**/*.yml", want: "0"}
           - {radio: pocket, edgetx: v2.10.6, files: "tests/fixtures/pocket/broken/lowercase-hex-escape.yml", want: "1"}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: lint
         uses: ./
         continue-on-error: true
