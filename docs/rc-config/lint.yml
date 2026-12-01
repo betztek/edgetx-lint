@@ -11,7 +11,8 @@
 #   notes changes and commit the result). It installs the same edgetx-lint
 #   release: build_docs.py takes its facts from `edgetx-lint describe`
 #   (scripts/facts.py), with the EdgeTX version in facts.py's EDGETX, which
-#   must match the `lint` matrix.
+#   must match the `lint` matrix. `facts.py --check-screens` fails on a screen
+#   widget the radio can't load or one pointing at an empty sensor slot.
 # - `rehearsal` runs scripts/step7/rehearse.sh: today's files as EdgeTX 2.12.5
 #   stand-ins, every step-7 edit, verify.sh, then the sim/ mixer scenarios
 #   (edgetx-lint simulate). It never blocks: it shows whether the step-7 tools
@@ -23,7 +24,7 @@
 #   line in `lint`, optionally in `preview`) changes nothing else. rc-config is
 #   private on a free plan, so GitHub doesn't enforce it; CLAUDE.md → Git does.
 #
-# Verified 2026-12-01 against main with the edgetx-lint v0.2.2
+# Verified 2026-12-01 against main with the edgetx-lint v0.3.1
 # release: the blocking `lint` legs give 0 errors and 0 warnings, and
 # build_docs.py (via edgetx-lint describe) reproduces docs/. The v2.12.5
 # previews report 1 version-trap each (tx16s model16, pocket model00: legacy
@@ -50,8 +51,8 @@ jobs:
           - {radio: tx16s,  edgetx: v2.10.6}
           - {radio: pocket, edgetx: v2.10.0}
     steps:
-      - uses: actions/checkout@v4
-      - uses: betztek/edgetx-lint@v0.2.2
+      - uses: actions/checkout@v7
+      - uses: betztek/edgetx-lint@v0.3.1
         with:
           radio: ${{ matrix.radio }}
           edgetx: ${{ matrix.edgetx }}
@@ -69,8 +70,8 @@ jobs:
           - {radio: tx16s,  edgetx: v2.12.5}
           - {radio: pocket, edgetx: v2.12.5}
     steps:
-      - uses: actions/checkout@v4
-      - uses: betztek/edgetx-lint@v0.2.2
+      - uses: actions/checkout@v7
+      - uses: betztek/edgetx-lint@v0.3.1
         with:
           radio: ${{ matrix.radio }}
           edgetx: ${{ matrix.edgetx }}
@@ -81,18 +82,19 @@ jobs:
     name: docs up to date
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python3 -m pip install --quiet pyyaml
       - name: Install edgetx-lint
         run: |
-          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.2.2/scripts/install.sh | bash -s v0.2.2
+          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.3.1/scripts/install.sh | bash -s v0.3.1
           echo "$HOME/.local/edgetx-lint/bin" >> "$GITHUB_PATH"
       - name: Regenerate docs
         run: |
           python3 scripts/facts.py --check-ci
+          python3 scripts/facts.py --check-screens
           python3 scripts/build_docs.py tx16s
           python3 scripts/build_docs.py pocket
       - name: docs/ must match
@@ -103,10 +105,10 @@ jobs:
     runs-on: ubuntu-24.04
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install edgetx-lint
         run: |
-          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.3.0/scripts/install.sh | bash -s v0.3.0
+          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.3.1/scripts/install.sh | bash -s v0.3.1
           echo "$HOME/.local/edgetx-lint/bin" >> "$GITHUB_PATH"
       - run: scripts/step7/rehearse.sh "$RUNNER_TEMP/rehearsal"
 
