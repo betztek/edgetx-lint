@@ -1,13 +1,14 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-01.
+2026-12-01 (after v0.3.0).
 
 ## State
 
 | Item | State |
 |---|---|
-| `main` | PR #1 (engine, fixtures, CI, Action) and PR #3 (EdgeTX v2.10.7 + v2.11.8, release by dispatch) merged |
+| `main` | `14a0d3b` (PR #15). Latest release **v0.3.0** (`f47a2aa`): check, describe, simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). |
+| Open PRs | #2 (Dependabot: `third_party/edgetx` submodule bump, since 2026-11-25). **Don't merge**: the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. |
 | Release `v0.1.0` | Published: `edgetx-lint-linux-x64.tar.gz` + `.sha256`, 8 backends (tx16s, pocket × v2.10.6, v2.10.7, v2.11.8, v2.12.5). **Its Action is broken** (see PR #4). The tarball and `scripts/install.sh v0.1.0` work. |
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
 | Ruleset on `main` | Set by the owner: PR required + `ci-ok` check |
@@ -19,7 +20,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | v0.2.1 | Released 2026-12-01 (PR #7): `switch_warnings` in describe, `version-trap` for legacy `switchWarningState` on 2.12. rc-config on `@v0.2.1` since rc-config PR #15. |
 | v0.2.2 | Released 2026-12-01 (PR #8): describe radio facts (`board`, `inactivity_timer_min`, `global_functions`, `trainer_mix`). rc-config PR #17 uses them and deletes describe.py. |
 | rc-config step 7 | Rehearsed 2026-12-01 on 2.12.5 stand-ins (rc-config PR #16); tested text-edit tools in rc-config `scripts/step7/` (PR #17). Waits for the 2.12.5 upgrade. |
-| `simulate` | PR #10 merged, **released in v0.3.0** (2026-12-01). rc-config's scenarios (`sim/`, rc-config PR #18) pass on the step-7 rehearsal and fail on today's files; rc-config CI runs the rehearsal as a non-blocking `rehearsal` job (rc-config PR #19). |
+| `simulate` | PR #10 merged, **released in v0.3.0** (2026-12-01); PR #15 docs. rc-config's scenarios (`sim/`, rc-config PR #18, merged) pass on the step-7 rehearsal and fail on today's files; rc-config CI runs the rehearsal as a non-blocking `rehearsal` job (rc-config PR #19, merged; first run green). rc-config's `lint`/`preview` Action stays `@v0.2.2` (check is unchanged in v0.3.0; bump whenever convenient). |
 
 ## Next steps, in order
 
@@ -50,8 +51,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    start-up warnings load on the wrong switches (model16: SF up → SH mid;
    model00: SA–SD up → SA up, SB mid, SD up, SE mid). Re-save both on the
    radios under 2.10.x first (the radio rewrites the key as `switchWarning`).
-8. ~~**v0.2.2**~~ released; rc-config PR #17 drops describe.py (merge
-   when `ci-ok` is green and the owner says so).
+8. ~~**v0.2.2**~~ released; rc-config PR #17 (drops describe.py) merged.
 9. ~~**`simulate` subcommand (mixer tests)**~~ released in v0.3.0 (see
    "simulate: state" below). rc-config runs `scripts/step7/rehearse.sh` as a
    non-blocking `rehearsal` CI job. **When step 7 lands:** add a blocking
@@ -67,10 +67,10 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Owner | 4-in-1 / ELRS firmware versions; DSM Tools Suite; then the 2.12.5 upgrade | rc-config README steps 4–6 |
 | Owner | Feedback on the print docs | rc-config README step 10 |
 | Owner | Optional: delete the stale `v0.1.0` tag/release | step 4 above |
-| Claude | Import the re-saved zips; confirm the 2.12.5 previews go green | rc-config CLAUDE.md "Importing a zip" |
+| Claude | Import the re-saved zips; confirm the 2.12.5 previews go green **and the `rehearsal` job stays green** (the re-saved model16 changes the stand-ins `rebuild.py` starts from) | rc-config CLAUDE.md "Importing a zip" |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
-| Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI | step 9 above |
+| Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
 
 ## simulate: state (2026-12-01)
 
@@ -254,7 +254,8 @@ says to what the radio loads. A faithful port would keep the bugs below.
 - **New radio:** add one line to the `lint` matrix (plus a backend in edgetx-lint if needed).
 - Neither change touches any merge rule, because only `ci-ok` matters.
 - `preview` is a separate job, not `continue-on-error` legs inside `lint`, so `ci-ok` never depends on how GitHub reports tolerated failures through `needs`.
-- **Keep in sync:** rc-config runs a copy of this file. Change both together.
+- **Keep in sync:** rc-config runs a copy of this file (header aside). Change both together; it had drifted to v0.2.0 here until PR #15.
+- **`rehearsal` is not a gate.** It goes red if a change breaks the step-7 tools or scenarios, or if today's files start passing the scenarios (then they no longer test the change). Treat red as a finding to report, not as noise.
 
 ## Adding an EdgeTX version
 
@@ -290,8 +291,19 @@ says to what the radio loads. A faithful port would keep the bugs below.
 - **Build deps:** `scripts/setup-deps.sh`, or by hand: `libclang-18-dev`, a
   `/usr/local/lib/libclang.so` symlink (EdgeTX ≤2.10 needs it), and
   `pip install clang==18.1.8 pillow lz4 jinja2 asciitree pydantic`.
-- **Faster:** `scripts/install.sh v0.1.1` gives all backends without
-  building (after step 2).
+- **Faster:** `scripts/install.sh latest` (v0.3.0) gives all backends without
+  building. Build from source only when changing the backend.
+- **`apt-get update` can hang** in the container (2026-12-01:
+  `scripts/setup-deps.sh` stuck for minutes). cmake, ninja, g++, clang and
+  `libclang.so.1` were already installed; only the pip packages and the
+  symlink were missing: `ln -sf /usr/lib/llvm-18/lib/libclang.so.1
+  /usr/local/lib/libclang.so` plus the pip line above. Check before running
+  setup-deps.
+- **Several EdgeTX versions locally:** clone each tag (step 1 of "Adding an
+  EdgeTX version") and run `scripts/build.sh` per (radio, tag) **one at a
+  time**. Two loops building the same `build/<radio>-<tag>` dir at once
+  produce bogus failures. All 6 backends (2 radios × 3 tags) take about
+  10 min on 4 cores.
 - **Simulating GitHub shells:** test `run:` scripts with
   `bash --noprofile --norc -e -o pipefail`, not plain `bash`. PR #4's second
   bug only shows up under `-e`.
