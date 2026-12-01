@@ -7,9 +7,9 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 
 | Item | State |
 |---|---|
-| `main` | `96474d5` (PR #17). Latest release **v0.3.1** (`96474d5`): check, describe (incl. screens), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). |
-| v0.3.1 | Released 2026-12-01 (PR #17): | `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
-| Open PRs | #2 (Dependabot: `third_party/edgetx` submodule bump, since 2026-11-25). **Don't merge**: the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. |
+| `main` | `46897e7` (PR #19, `actions/checkout` v7). Latest release **v0.3.1** (`96474d5`): check, describe (incl. screens), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). |
+| v0.3.1 | Released 2026-12-01 (PR #17): `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
+| Open PRs | Dependabot only. **#11** (`third_party/edgetx` submodule bump; #2 before it, now closed): **don't merge**, the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. **#13/#14** (`upload-artifact` v7, `download-artifact` v8: Node 24): fine to take, best just before a release; they only touch `ci.yml`/`release.yml`. Checkout was done in PR #19 (Dependabot #12 closed itself). |
 | Release `v0.1.0` | Published: `edgetx-lint-linux-x64.tar.gz` + `.sha256`, 8 backends (tx16s, pocket × v2.10.6, v2.10.7, v2.11.8, v2.12.5). **Its Action is broken** (see PR #4). The tarball and `scripts/install.sh v0.1.0` work. |
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
 | Ruleset on `main` | Set by the owner: PR required + `ci-ok` check |
@@ -97,8 +97,24 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
   all-zero element chain) and gave false `duplicate-key` warnings. No other
   golden changed on any version.
 - **Not covered:** what a Lua widget's option N means (numbers only), themes,
-  screenshots (option C in the discussion: TX16S LVGL headless render, about
-  3–5 days; Pocket 128×64, about 1 day).
+  screenshots.
+- **Screenshots: decided 2026-12-01 (owner).**
+  - **Pocket (128×64, about 1 day): skipped.** STUDENT has one telemetry
+    screen with two radio values that `describe` already states, nobody reads
+    it while flying the trainer link, and the code barely carries over to the
+    TX16S (direct drawing into a display buffer vs LVGL).
+  - **TX16S: decide near step 7.** First a 1-day prototype with one
+    question: does EdgeTX's main view (layouts, theme, Lua widgets from an SD
+    tree) render headless and get captured with `lv_snapshot`, without
+    patching EdgeTX? If yes, about 2–4 more days, giving images as PR
+    artifacts and print-doc figures, never a pass/fail check (pixels change
+    with EdgeTX versions and themes). If no, drop it or wait for upstream
+    EdgeTX PR #7668 (SDL simulator automation, TX16S only, open as of
+    2026-12-01).
+  - Value: seeing redesigned plane screens with realistic values from a
+    `simulate` scenario (armed, timer running, pack low) before the bench.
+    The safety value (sensor slots, loadable widget names) is already covered
+    by `describe` + rc-config `--check-screens`.
 
 ## simulate: state (2026-12-01)
 
@@ -282,7 +298,7 @@ says to what the radio loads. A faithful port would keep the bugs below.
 - **New radio:** add one line to the `lint` matrix (plus a backend in edgetx-lint if needed).
 - Neither change touches any merge rule, because only `ci-ok` matters.
 - `preview` is a separate job, not `continue-on-error` legs inside `lint`, so `ci-ok` never depends on how GitHub reports tolerated failures through `needs`.
-- **Keep in sync:** rc-config runs a copy of this file (header aside). Change both together; it had drifted to v0.2.0 here until PR #15.
+- **Keep in sync:** rc-config runs a copy of this file (header aside). **Any change to rc-config's `.github/workflows/lint.yml` is mirrored into `docs/rc-config/lint.yml` here in the same session** (one PR per repo). It drifted twice: to v0.2.0 until PR #15, and it missed rc-config PR #20 (v0.3.1, `--check-screens`) until PR #19. Check with `diff <(tail -n +4 docs/rc-config/lint.yml) <(tail -n +4 ../rc-config/.github/workflows/lint.yml)` (no output = in sync). A cross-repo CI check isn't worth it for two files.
 - **`rehearsal` is not a gate.** It goes red if a change breaks the step-7 tools or scenarios, or if today's files start passing the scenarios (then they no longer test the change). Treat red as a finding to report, not as noise.
 
 ## Adding an EdgeTX version
@@ -348,5 +364,8 @@ says to what the radio loads. A faithful port would keep the bugs below.
   README).
 - `simulate` limits: see `docs/SIMULATE.md` → "Not covered".
 - Out of scope: simulator screenshots (PR #7668), macOS/Windows builds.
-- `actions/checkout@v4` runs on Node 20 and gets a deprecation warning.
-  Dependabot (github-actions, weekly) should open the bump.
+- Node 20 actions: `actions/checkout` is on v7 (PR #19; rc-config PR #21). Still on
+  Node 20: `upload-artifact`/`download-artifact` v4 (Dependabot #13/#14).
+- **Next release run is the first with `checkout@v7` in `release.yml`** (CI
+  doesn't run that workflow). Check its jobs, including the Action smoke
+  tests, before announcing the release.
