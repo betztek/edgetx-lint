@@ -82,7 +82,10 @@ the meaning of a key bumps it.
 board, e.g. `tx16s`), `stick_mode` (1–4), `inactivity_timer_min` (0 = off),
 `switches` (all hardware switch slots: `name`, `type` = `none` `toggle`
 `2pos` `3pos`, as configured in radio.yml), `pots` (`index`, `name` as
-written in YAML, e.g. `P1`, `label` as shown, e.g. `S1`).
+written in YAML, e.g. `P1`, `label` as shown, e.g. `S1`; since v0.3.2
+`available` (EdgeTX's `IS_POT_AVAILABLE`: configured and not a flex switch)
+and `type` = `none` `pot` (no detent) `pot_center` (with detent) `slider`
+`multipos`).
 Since v0.2.2: `global_functions[]` (same shape as a model's
 `special_functions[]`) and `trainer_mix[]` (one per instructor stick in
 EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`

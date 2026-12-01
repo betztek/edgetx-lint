@@ -1277,6 +1277,14 @@ J describeRadio(const std::string& path, const FileResult& r)
     p.set("index", i + 1);
     p.set("name", uiText(analogGetCanonicalName(ADC_INPUT_FLEX, i)));
     p.set("label", uiText(getPotLabel(i)));
+    // since v0.3.2: fitted or not, and what kind (EdgeTX's own config macros)
+    bool avail = IS_POT_AVAILABLE(i);
+    p.set("available", avail);
+    p.set("type", !avail                     ? "none"
+                  : IS_POT_MULTIPOS(i)       ? "multipos"
+                  : IS_SLIDER(i)             ? "slider"
+                  : IS_POT_WITHOUT_DETENT(i) ? "pot"
+                                             : "pot_center");
     pots.push(p);
   }
   m.set("pots", pots);
