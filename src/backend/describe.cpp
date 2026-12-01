@@ -811,11 +811,11 @@ J logicalSwitches()
   return arr;
 }
 
-J specialFunctions()
+J specialFunctions(const CustomFunctionData* fns = g_model.customFn)
 {
   J arr = J::arr();
   for (int i = 0; i < MAX_SPECIAL_FUNCTIONS; ++i) {
-    const CustomFunctionData& f = g_model.customFn[i];
+    const CustomFunctionData& f = fns[i];
     if (f.isEmpty()) continue;
     J j = J::obj();
     j.set("index", i + 1);
@@ -954,7 +954,31 @@ J describeRadio(const std::string& path, const FileResult& r)
   m.set("loaded", r.loadOk);
   m.set("lint", lintJson(r));
   if (!r.loadOk) return m;
+  m.set("board", FLAVOUR);
   m.set("stick_mode", (long)g_eeGeneral.stickMode + 1);
+  m.set("inactivity_timer_min", (long)g_eeGeneral.inactivityTimer);
+  // global functions: same shape and writer tokens as a model's special
+  // functions (the radio's customFn uses the same node table)
+  m.set("global_functions", specialFunctions(g_eeGeneral.customFn));
+  {
+    // trainer mapping: mix[i] is the instructor's stick i in EdgeTX's
+    // channel order (Rud, Ele, Thr, Ail)
+    const YamlNode* rn = get_radiodata_nodes();
+    const YamlNode* tr = childArray(rn, "trainer");
+    const YamlNode* mixn = tr ? childArray(tr, "mix") : nullptr;
+    J arr = J::arr();
+    for (int i = 0; i < 4; ++i) {
+      const TrainerMix& t = g_eeGeneral.trainer.mix[i];
+      J x = J::obj();
+      x.set("stick", (long)i);
+      x.set("stick_text", uiText(getMainControlLabel(i)));
+      x.set("student_channel", (long)t.srcChn + 1);
+      x.set("mode", mixn ? tok(mixn, "mode", &t) : std::to_string(t.mode));
+      x.set("weight", (long)t.studWeight);
+      arr.push(x);
+    }
+    m.set("trainer_mix", arr);
+  }
   J sw = J::arr();
   static const char* types[] = {"none", "toggle", "2pos", "3pos"};
   for (int i = 0; i < switchGetMaxSwitches(); ++i) {

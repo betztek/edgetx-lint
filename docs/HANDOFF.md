@@ -1,7 +1,7 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-11-30.
+2026-12-01.
 
 ## State
 
@@ -16,7 +16,8 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | rc-config CI | rc-config PR #13 enables it (see below). Merged. |
 | `describe` | PR #6 merged, **released in v0.2.0** (2026-11-27): `src/backend/describe.cpp`, schema `docs/DESCRIBE.md`, fixtures `tests/fixtures/*/describe/`, parity in `docs/ACCEPTANCE.md`. |
 | rc-config docs | rc-config PR #14 merged 2026-11-30: `build_docs.py`/`build_print.py` take model facts from `edgetx-lint describe` via rc-config `scripts/facts.py`; lint Action `@v0.2.0`. |
-| v0.2.1 (this branch) | `switch_warnings` in describe (v0.2.0's `switch_warning` was always empty), and a new `version-trap` case: legacy `switchWarningState` on 2.12. Not released yet. |
+| v0.2.1 | Released 2026-12-01 (PR #7): `switch_warnings` in describe, `version-trap` for legacy `switchWarningState` on 2.12. rc-config on `@v0.2.1` since rc-config PR #15. |
+| v0.2.2 (this branch) | describe radio facts: `board`, `inactivity_timer_min`, `global_functions`, `trainer_mix`, so rc-config can drop describe.py. Not released yet. |
 
 ## Next steps, in order
 
@@ -40,14 +41,14 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    was trainer mode `OFF` instead of "not set (radio default)" and the
    missing mixed outputs on the Pocket. describe.py remains only for the
    print radio-settings page (radio.yml); delete it when that moves.
-6. **v0.2.1:** merge this branch's PR, release v0.2.1, then bump rc-config's
-   lint Action and `install.sh` to `v0.2.1` (one small rc-config PR), so its
-   2.12.5 preview shows the new `switchWarningState` trap.
-7. **Before the 2.12 upgrade (rc-config README step 6):** TX16S model16 (a
-   2.9.2 file) still has the legacy `switchWarningState`; on 2.12.5 its
-   start-up warning would load on the wrong switch. Re-save it on the radio
-   under 2.10.6 first (the radio rewrites it as `switchWarning`), or edit the
-   line in a bench-checked rc-config PR.
+6. ~~**v0.2.1**~~ released; rc-config bumped (rc-config PR #15).
+7. **Before the 2.12 upgrade (rc-config README step 6):** TX16S model16 and
+   Pocket model00 still have the legacy `switchWarningState`; on 2.12.5 their
+   start-up warnings load on the wrong switches (model16: SF up → SH mid;
+   model00: SA–SD up → SA up, SB mid, SD up, SE mid). Re-save both on the
+   radios under 2.10.x first (the radio rewrites the key as `switchWarning`).
+8. **v0.2.2:** merge this branch's PR and release, then the rc-config PR
+   that drops describe.py (print radio page from `describe`'s radio facts).
 
 ## describe: why and design
 

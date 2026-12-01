@@ -17,7 +17,40 @@
       "infos": 0,
       "findings": []
     },
+    "board": "pocket",
     "stick_mode": 1,
+    "inactivity_timer_min": 10,
+    "global_functions": [],
+    "trainer_mix": [
+      {
+        "stick": 0,
+        "stick_text": "Rud",
+        "student_channel": 1,
+        "mode": "REPL",
+        "weight": 100
+      },
+      {
+        "stick": 1,
+        "stick_text": "Ele",
+        "student_channel": 2,
+        "mode": "REPL",
+        "weight": 100
+      },
+      {
+        "stick": 2,
+        "stick_text": "Thr",
+        "student_channel": 3,
+        "mode": "REPL",
+        "weight": 100
+      },
+      {
+        "stick": 3,
+        "stick_text": "Ail",
+        "student_channel": 4,
+        "mode": "REPL",
+        "weight": 100
+      }
+    ],
     "switches": [
       {
         "name": "SA",
