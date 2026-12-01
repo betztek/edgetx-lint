@@ -8,6 +8,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Item | State |
 |---|---|
 | `main` | `14a0d3b` (PR #15). Latest release **v0.3.0** (`f47a2aa`): check, describe, simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). |
+| v0.3.1 (in progress) | `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
 | Open PRs | #2 (Dependabot: `third_party/edgetx` submodule bump, since 2026-11-25). **Don't merge**: the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. |
 | Release `v0.1.0` | Published: `edgetx-lint-linux-x64.tar.gz` + `.sha256`, 8 backends (tx16s, pocket × v2.10.6, v2.10.7, v2.11.8, v2.12.5). **Its Action is broken** (see PR #4). The tarball and `scripts/install.sh v0.1.0` work. |
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
@@ -71,6 +72,32 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
+
+## describe: screens (v0.3.1, 2026-12-01)
+
+- **Why:** widget sources and 128×64 telemetry-screen sources point at
+  sensors by slot (`tele(n)`); step 7 deletes and rediscovers sensors, which
+  renumbers them, and nothing checked screens. Also: EdgeTX stores at most 12
+  characters of a widget name and reloads it by exact `strcmp`, so a longer
+  Lua widget name (or a renamed widget) silently leaves the zone empty.
+  rc-config's TX16S Carbon Cub and Timber X have one such zone each today
+  (rc-config README item 12).
+- **How:** screens come from EdgeTX's writer output of the loaded model
+  (`currentModelText()`), parsed as writer-format text (`parseWriterText`),
+  because their in-memory form differs per version (fixed arrays ≤2.11,
+  `std::string`/`std::vector` in 2.12). Source tokens go through EdgeTX's own
+  `r_mixSrcRaw`, reached via the schema node `swashR.collectiveSource`
+  (static function, public pointer). `builtin_widgets` comes from EdgeTX's
+  widget registry (`getRegisteredWidgets()`, 2.10 free function / 2.11+
+  static member).
+- **Linter fix found on the way:** duplicate-key/value identity now includes
+  the walker depth (`getLevel()`); on 2.12, `topbarData.zones[N]` and
+  `screenData[0].layoutData.zones[N]` collided (size-0 storage, same node,
+  all-zero element chain) and gave false `duplicate-key` warnings. No other
+  golden changed on any version.
+- **Not covered:** what a Lua widget's option N means (numbers only), themes,
+  screenshots (option C in the discussion: TX16S LVGL headless render, about
+  3–5 days; Pocket 128×64, about 1 day).
 
 ## simulate: state (2026-12-01)
 
