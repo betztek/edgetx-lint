@@ -686,6 +686,11 @@
         "critical": 42
       },
       "telemetry_sensors": [],
+      "screens": [],
+      "topbar": {
+        "zones": []
+      },
+      "telemetry_screens": [],
       "extended_limits": false,
       "helicopter": false
     }
