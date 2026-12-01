@@ -54,6 +54,8 @@ ignore or misread.
     GVar encoding range, file semver vs backend version on opposite sides of
     2.11. On 2.12 these fields are 10-bit (`SourceNumVal`), so -1024 is
     stored as 0.
+    Also legacy `switchWarningState` where the schema's `switchWarning`
+    element is < 3 bits (2.12): EdgeTX's reader packs 3 bits per switch.
   - radio.yml: checksum (radio discards the file on mismatch unless
     `manuallyEdited`), board/flavour mismatch.
 - EdgeTX TRACEs go to stdout, even from static constructors: the backend

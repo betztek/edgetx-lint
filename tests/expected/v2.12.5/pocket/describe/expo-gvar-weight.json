@@ -659,6 +659,7 @@
       "global_variables": [],
       "throttle_warning_disabled": false,
       "switch_warning": "",
+      "switch_warnings": [],
       "rssi_alarms": {
         "disabled": false,
         "warning": 45,

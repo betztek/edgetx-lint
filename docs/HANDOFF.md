@@ -1,7 +1,7 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-11-27.
+2026-11-30.
 
 ## State
 
@@ -14,7 +14,9 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Release `v0.1.1` | Published 2026-11-26: 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). Release run and Action smoke tests all green. |
 | CI | Matrix v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5 (about 4 min); `action` job; `ci-ok` aggregates both |
 | rc-config CI | rc-config PR #13 enables it (see below). Merged. |
-| `describe` | Implemented on branch `ccr-65be9c81-q08dua` (VERSION 0.2.0): `src/backend/describe.cpp`, schema `docs/DESCRIBE.md`, fixtures `tests/fixtures/*/describe/`, parity in `docs/ACCEPTANCE.md`. Not released yet. |
+| `describe` | PR #6 merged, **released in v0.2.0** (2026-11-27): `src/backend/describe.cpp`, schema `docs/DESCRIBE.md`, fixtures `tests/fixtures/*/describe/`, parity in `docs/ACCEPTANCE.md`. |
+| rc-config docs | rc-config PR #14 merged 2026-11-30: `build_docs.py`/`build_print.py` take model facts from `edgetx-lint describe` via rc-config `scripts/facts.py`; lint Action `@v0.2.0`. |
+| v0.2.1 (this branch) | `switch_warnings` in describe (v0.2.0's `switch_warning` was always empty), and a new `version-trap` case: legacy `switchWarningState` on 2.12. Not released yet. |
 
 ## Next steps, in order
 
@@ -32,18 +34,20 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 4. **Optional:** delete the stale tag `v0.1.0` and its release, or leave them.
    Its Action never worked; the tarball is fine. Owner only: sessions can't
    push or delete tags.
-5. ~~**`describe` subcommand.**~~ Implemented (acceptance 1 and 2 done; see
-   below and `docs/ACCEPTANCE.md`). Remaining:
-   1. Merge the describe PR, then release **v0.2.0** (step 2's recipe).
-   2. **rc-config switch-over PR** (acceptance 3, owner approval needed):
-      `build_docs.py` runs `edgetx-lint describe --radio R --edgetx <pinned>
-      --multi scripts/Multi.txt R/RADIO/radio.yml R/MODELS/model*.yml` (CI:
-      `scripts/install.sh v0.2.0`) and renders from schema 1. Expected docs
-      diff, from the parity run: every mixed channel now appears under
-      Outputs (describe.py dropped those with default limits), special
-      function parameters in the radio's canonical form, `text` names from
-      EdgeTX (e.g. `SA↑`, `L01`). Pin the same EdgeTX version as the lint
-      job. Delete describe.py one release later.
+5. ~~**`describe` subcommand.**~~ Done: v0.2.0, and rc-config's docs use it
+   since rc-config PR #14 (acceptance 1–3). rc-config's `facts.py` keeps
+   describe.py's dict shape, so its renderers didn't change; the docs diff
+   was trainer mode `OFF` instead of "not set (radio default)" and the
+   missing mixed outputs on the Pocket. describe.py remains only for the
+   print radio-settings page (radio.yml); delete it when that moves.
+6. **v0.2.1:** merge this branch's PR, release v0.2.1, then bump rc-config's
+   lint Action and `install.sh` to `v0.2.1` (one small rc-config PR), so its
+   2.12.5 preview shows the new `switchWarningState` trap.
+7. **Before the 2.12 upgrade (rc-config README step 6):** TX16S model16 (a
+   2.9.2 file) still has the legacy `switchWarningState`; on 2.12.5 its
+   start-up warning would load on the wrong switch. Re-save it on the radio
+   under 2.10.6 first (the radio rewrites it as `switchWarning`), or edit the
+   line in a bench-checked rc-config PR.
 
 ## describe: why and design
 
@@ -143,19 +147,19 @@ says to what the radio loads. A faithful port would keep the bugs below.
   - Parity check and fixtures: a quarter day.
   - rc-config switch-over PR: a quarter day.
 
-## rc-config CI (`docs/rc-config/lint.yml`, live in rc-config via PR #13)
+## rc-config CI (`docs/rc-config/lint.yml`, live in rc-config via PRs #13 and #14)
 
 | Job | EdgeTX | In `ci-ok` | Why |
 |---|---|---|---|
 | `lint` tx16s | v2.10.6 | yes | what the TX16S runs |
 | `lint` pocket | v2.10.0 | yes | what the Pocket runs |
 | `preview` tx16s, pocket | v2.12.5 | no (`continue-on-error`) | shows version traps before upgrading |
-| `docs` | — | yes | `build_docs.py tx16s` + `pocket`, then `git diff --exit-code docs/` |
+| `docs` | — | yes | installs edgetx-lint (`install.sh`), `facts.py --check-ci` (its `EDGETX` = the `lint` matrix), `build_docs.py tx16s` + `pocket`, then `git diff --exit-code docs/` |
 | `ci-ok` | — | — | `needs: [lint, docs]`, `if: always()`. **The one check that gates merges** (by convention: rulesets aren't enforced on a private free-plan repo). |
 
 - **Files linted:** `<radio>/MODELS/*.yml <radio>/RADIO/radio.yml`.
 - **`--quiet`** hides info findings.
-- **Firmware upgrade:** change the `lint` leg's `edgetx` in the same PR that commits the upgraded files. Move or drop the `preview` leg.
+- **Firmware upgrade:** change the `lint` leg's `edgetx` and `EDGETX` in rc-config `scripts/facts.py` in the same PR that commits the upgraded files (the docs job fails if they differ). Move or drop the `preview` leg.
 - **New radio:** add one line to the `lint` matrix (plus a backend in edgetx-lint if needed).
 - Neither change touches any merge rule, because only `ci-ok` matters.
 - `preview` is a separate job, not `continue-on-error` legs inside `lint`, so `ci-ok` never depends on how GitHub reports tolerated failures through `needs`.

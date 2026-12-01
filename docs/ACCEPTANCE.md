@@ -109,3 +109,14 @@ tables): describe's names come from each backend's compiled hardware
 definitions; all 26 models' source and switch names matched describe.py's
 tables on today's versions. Finding 5 (2.12 file rewrite): not testable until
 the radios are upgraded.
+
+## Update 2026-11-30: legacy `switchWarningState` on 2.12.5
+
+`describe` v0.2.1 reports start-up switch warnings (`switch_warnings`). On
+rc-config `main` (4 TX16S models) they match EdgeTX's writer (`roundtrip`) on
+v2.10.6 for all 4. On v2.12.5 one model (a 2.9.2 file with the legacy
+`switchWarningState` key) loads its single warning on a different switch and
+position: EdgeTX 2.12.5's legacy reader packs 3 bits per switch into the
+2-bit-per-switch field (2.10.x and 2.11.8 store 3 bits and read it right).
+`check` now reports this as `version-trap` (1 error on tx16s v2.12.5, 0 on
+v2.10.6); synthetic fixture `tests/fixtures/*/describe/legacy-switch-warning.yml`.

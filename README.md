@@ -64,7 +64,7 @@ MODELS/typo.yml:41: error [unknown-key] mixData[1].wieght: unknown key 'wieght':
 | `out-of-range` | error | number does not fit the field; radio stores something else |
 | `bad-index` | error | array index beyond the radio's limit; whole entry dropped |
 | `parse-aborted` | error | EdgeTX's parser stops; the rest of the file is ignored |
-| `version-trap` | error | numeric weight/offset in the ≤2.10 GVar encoding, read across the 2.11 boundary |
+| `version-trap` | error | numeric weight/offset in the ≤2.10 GVar encoding, read across the 2.11 boundary; legacy `switchWarningState` on a version that stores fewer than 3 bits per switch (2.12) |
 | `checksum` | error | `radio.yml` checksum mismatch without `manuallyEdited`: radio discards the file |
 | `wrong-radio` | error | `radio.yml` `board:` differs from `--radio` |
 | `load-failed` / `io-error` | error | file cannot be loaded/read |
