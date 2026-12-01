@@ -7,8 +7,8 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 
 | Item | State |
 |---|---|
-| `main` | `14a0d3b` (PR #15). Latest release **v0.3.0** (`f47a2aa`): check, describe, simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). |
-| v0.3.1 (in progress) | `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
+| `main` | `96474d5` (PR #17). Latest release **v0.3.1** (`96474d5`): check, describe (incl. screens), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). |
+| v0.3.1 | Released 2026-12-01 (PR #17): | `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
 | Open PRs | #2 (Dependabot: `third_party/edgetx` submodule bump, since 2026-11-25). **Don't merge**: the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. |
 | Release `v0.1.0` | Published: `edgetx-lint-linux-x64.tar.gz` + `.sha256`, 8 backends (tx16s, pocket × v2.10.6, v2.10.7, v2.11.8, v2.12.5). **Its Action is broken** (see PR #4). The tarball and `scripts/install.sh v0.1.0` work. |
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
@@ -67,6 +67,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Owner | Night Vapor L4 sensor: EVIN or A2 | rc-config README item 11 |
 | Owner | 4-in-1 / ELRS firmware versions; DSM Tools Suite; then the 2.12.5 upgrade | rc-config README steps 4–6 |
 | Owner | Feedback on the print docs | rc-config README step 10 |
+| Owner | At the next bench session: flip to screen 2 on the Carbon Cub (model16) and Timber X (model13); are the battery widgets blank? | rc-config README item 12 |
 | Owner | Optional: delete the stale `v0.1.0` tag/release | step 4 above |
 | Claude | Import the re-saved zips; confirm the 2.12.5 previews go green **and the `rehearsal` job stays green** (the re-saved model16 changes the stand-ins `rebuild.py` starts from) | rc-config CLAUDE.md "Importing a zip" |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
