@@ -78,7 +78,9 @@
       {
         "index": 1,
         "name": "P1",
-        "label": "S1"
+        "label": "S1",
+        "available": true,
+        "type": "pot"
       }
     ]
   },
@@ -688,7 +690,26 @@
       "telemetry_sensors": [
         {
           "index": 1,
-          "label": "VFAS"
+          "label": "VFAS",
+          "type": "custom",
+          "unit": {
+            "raw": 1,
+            "text": "V"
+          },
+          "prec": 2,
+          "logs": false,
+          "persistent": false,
+          "filter": false,
+          "auto_offset": false,
+          "only_positive": false,
+          "log_column": null,
+          "id": 513,
+          "id_hex": "0x0201",
+          "sub_id": 0,
+          "instance": 1,
+          "ratio": 0,
+          "offset": 0,
+          "discovered_as": []
         }
       ],
       "screens": [],

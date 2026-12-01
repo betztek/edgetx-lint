@@ -108,47 +108,65 @@
       {
         "index": 1,
         "name": "P1",
-        "label": "S1"
+        "label": "S1",
+        "available": true,
+        "type": "pot_center"
       },
       {
         "index": 2,
         "name": "P2",
-        "label": "6POS"
+        "label": "6POS",
+        "available": true,
+        "type": "multipos"
       },
       {
         "index": 3,
         "name": "P3",
-        "label": "S2"
+        "label": "S2",
+        "available": true,
+        "type": "pot_center"
       },
       {
         "index": 4,
         "name": "SL1",
-        "label": "LS"
+        "label": "LS",
+        "available": true,
+        "type": "slider"
       },
       {
         "index": 5,
         "name": "SL2",
-        "label": "RS"
+        "label": "RS",
+        "available": true,
+        "type": "slider"
       },
       {
         "index": 6,
         "name": "EXT1",
-        "label": "EXT1"
+        "label": "EXT1",
+        "available": false,
+        "type": "none"
       },
       {
         "index": 7,
         "name": "EXT2",
-        "label": "EXT2"
+        "label": "EXT2",
+        "available": false,
+        "type": "none"
       },
       {
         "index": 8,
         "name": "EXT3",
-        "label": "EXT3"
+        "label": "EXT3",
+        "available": false,
+        "type": "none"
       },
       {
         "index": 9,
         "name": "EXT4",
-        "label": "EXT4"
+        "label": "EXT4",
+        "available": false,
+        "type": "none"
       }
     ]
   },
@@ -789,7 +807,26 @@
       "telemetry_sensors": [
         {
           "index": 1,
-          "label": "VFAS"
+          "label": "VFAS",
+          "type": "custom",
+          "unit": {
+            "raw": 1,
+            "text": "V"
+          },
+          "prec": 2,
+          "logs": false,
+          "persistent": false,
+          "filter": false,
+          "auto_offset": false,
+          "only_positive": false,
+          "log_column": null,
+          "id": 513,
+          "id_hex": "0x0201",
+          "sub_id": 0,
+          "instance": 1,
+          "ratio": 0,
+          "offset": 0,
+          "discovered_as": []
         }
       ],
       "screens": [

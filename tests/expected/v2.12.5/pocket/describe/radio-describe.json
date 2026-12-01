@@ -90,7 +90,9 @@
       {
         "index": 1,
         "name": "P1",
-        "label": "S1"
+        "label": "S1",
+        "available": true,
+        "type": "pot"
       }
     ]
   },

@@ -82,7 +82,10 @@ the meaning of a key bumps it.
 board, e.g. `tx16s`), `stick_mode` (1–4), `inactivity_timer_min` (0 = off),
 `switches` (all hardware switch slots: `name`, `type` = `none` `toggle`
 `2pos` `3pos`, as configured in radio.yml), `pots` (`index`, `name` as
-written in YAML, e.g. `P1`, `label` as shown, e.g. `S1`).
+written in YAML, e.g. `P1`, `label` as shown, e.g. `S1`; since v0.3.2
+`available` (EdgeTX's `IS_POT_AVAILABLE`: configured and not a flex switch)
+and `type` = `none` `pot` (no detent) `pot_center` (with detent) `slider`
+`multipos`).
 Since v0.2.2: `global_functions[]` (same shape as a model's
 `special_functions[]`) and `trainer_mix[]` (one per instructor stick in
 EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`
@@ -108,7 +111,9 @@ EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`
 | `screens[]` | Colour radios, since v0.3.1. Main-view screens: `screen` (1-based), `layout` (`LayoutId`, e.g. `Layout2P1`), `zones[]` (`ZONE`), `layout_options[]` (`OPTION`; unset slots left out). |
 | `topbar` | Colour radios, since v0.3.1: `zones[]` (`ZONE`). Empty on 128×64 radios. |
 | `telemetry_screens[]` | 128×64 radios, since v0.3.1: `screen` (1-based), `type` (`VALUES` `BARS` `SCRIPT` `NONE`), `lines[]` (`line`, `sources[]` = `column` + `source`), `bars[]` (`bar`, `source`, `min_raw`, `max_raw`), `script` (file name or null). |
-| `throttle_warning_disabled`, `rssi_alarms` (`disabled`, `warning`, `critical`), `telemetry_sensors[]` (`index`, `label`), `extended_limits`, `helicopter` | As loaded. |
+| `telemetry_sensors[]` | Every used slot: `index` (1-based slot), `label`; since v0.3.2 also `type` (`custom` `calculated`), `unit` (`raw` number, `text` = EdgeTX's unit name, `-` for none), `prec`, `logs`, `persistent`, `filter`, `auto_offset`, `only_positive`, `log_column` (the CSV header EdgeTX's SD log gives it, as `logs.cpp` builds it: label plus `(unit)`; `null` with logging off). `custom`: `id`, `id_hex`, `sub_id`, `instance`, `ratio`, `offset`, `discovered_as[]`. `calculated`: `formula` (`add` `average` `min` `max` `multiply` `totalize` `cell` `consumption` `dist`), `sources[]` (`index`, `label`, `exists`, `negated` if subtracted), `cell_index` for `cell`. |
+| `discovered_as[]` | Since v0.3.2. One entry per telemetry protocol the model's enabled modules speak (Multi DSM → `spektrum`, Multi FrSky D8 → `frsky_d`, Multi FrSky X/X2/R9 → `frsky_sport`, CRSF module → `crossfire`, Ghost → `ghost`): `protocol`, and, where decoded, what EdgeTX's own discovery (`<protocol>SetDefault()`) creates for this id/sub-id/instance: `label`, `known` (false = EdgeTX's table doesn't know the id, so it names the sensor after its hex id), `unit`, `prec`. Shows renamed sensors (label differs) and ids an EdgeTX version stopped decoding. Decoded for `spektrum`, `frsky_sport` and `frsky_d` only: EdgeTX's Crossfire and Ghost lookups index their tables unchecked and are only safe with ids their own decoder produced. Units follow the radio's imperial setting only when radio.yml is given. |
+| `throttle_warning_disabled`, `rssi_alarms` (`disabled`, `warning`, `critical`), `extended_limits`, `helicopter` | As loaded. |
 
 `ZONE` = `zone` (1-based slot of the layout or top bar), `widget` (name as stored; EdgeTX
 stores at most 12 characters, e.g. `"BattCheck (A"` for the Lua widget
@@ -121,6 +126,6 @@ decoded by EdgeTX's own reader.
 
 ## Not (yet) covered
 
-Curves' points, telemetry sensor details, Lua scripts, which option of a
+Curves' points, Crossfire/Ghost sensor decoding, Lua scripts, which option of a
 Lua widget means what (option numbers only), the theme, the trainer channel map, and `postModelLoad()` fix-ups (not
 simulated, same as `check`). Add keys as rc-config's docs need them.

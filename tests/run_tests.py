@@ -270,6 +270,26 @@ def describe_semantics(radio, tag, name, doc):
             check(b["source"].get("sensor") == vfas and b["max_raw"] == "100", f"bar {b}")
             check(not model["topbar"]["zones"], "topbar on a 128x64 radio")
             check(doc["builtin_widgets"] == [], "builtin widgets on a 128x64 radio")
+    elif name == "telemetry":
+        check(model["lint"]["errors"] == 0 and model["lint"]["warnings"] == 0,
+              f"expected clean lint, got {sorted(lint_rules(model))}")
+        ts = {t["label"]: t for t in model["telemetry_sensors"]}
+        check(list(ts) == ["Erpm", "Pack", "7B00", "Cell"], f"sensors {list(ts)}")
+        e, p, u, c = ts["Erpm"], ts["Pack"], ts["7B00"], ts["Cell"]
+        check(e["type"] == "custom" and e["id"] == 0x2000 and e["id_hex"] == "0x2000"
+              and e["unit"] == {"raw": 18, "text": "rpm"} and e["ratio"] == 1 and e["offset"] == 1,
+              f"Erpm {e}")
+        check(e["discovered_as"] == [{"protocol": "spektrum", "label": "Erpm", "known": True,
+                                      "unit": {"raw": 18, "text": "rpm"}, "prec": 0}],
+              f"Erpm discovered_as {e['discovered_as']}")
+        check(p["discovered_as"][0]["label"] == "EVIN" and p["discovered_as"][0]["known"],
+              f"renamed sensor's EdgeTX name {p['discovered_as']}")
+        check(u["discovered_as"][0]["known"] is False and u["log_column"] is None and not u["logs"],
+              f"unknown id {u}")
+        check([e["log_column"], p["log_column"], c["log_column"]] == ["Erpm(rpm)", "Pack(V)", "Cell(V)"],
+              "log columns")
+        check(c["type"] == "calculated" and c["formula"] == "cell" and "discovered_as" not in c
+              and c["sources"] == [{"index": 2, "label": "Pack", "exists": True}], f"calculated {c}")
     elif name == "rich":
         check(model["name"] == "Rich", f"name {model['name']!r}")
         t = model["timers"]

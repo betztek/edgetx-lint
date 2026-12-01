@@ -434,6 +434,52 @@ def describe_radio(radio, valid_radio):
     write(radio, "describe/RADIO-describe", "radio.yml", r)
 
 
+def telemetry_model(radio, model):
+    """describe/telemetry.yml: sensor details and EdgeTX's own discovery
+    decode. Internal Multi module on DSM (Spektrum telemetry) and four
+    sensors: a known id with its default name (Erpm, 0x2000), a known id
+    renamed (0x2002, EVIN by default), an id EdgeTX's Spektrum table doesn't
+    know (0x7B00, logging off) and a calculated cell sensor on slot 2. Ids
+    are Spektrum protocol constants (EdgeTX telemetry/spektrum.cpp), labels
+    are made up. Blocks in 2.10.6's writer format (round-trip identical)."""
+    def sensor(i, ident, label, unit, prec, logs, cfg, typ="TYPE_CUSTOM", id2="instance: 0"):
+        return (f"   {i}:\n      id1: \n         {ident}\n      id2: \n         {id2}\n"
+                f'      label: "{label}"\n      subId: 0\n      type: {typ}\n'
+                f"      unit: {unit}\n      prec: {prec}\n      autoOffset: 0\n      filter: 0\n"
+                f"      logs: {logs}\n      persistent: 0\n      onlyPositive: 0\n      cfg: \n{cfg}")
+
+    def custom(r, o):
+        return f"         custom: \n            ratio: {r}\n            offset: {o}\n"
+
+    m = sub(model, 'name: ""', 'name: "Tel"')  # first name: mixData[0]
+    m = sub(m, "jitterFilter: GLOBAL\r\n", "jitterFilter: GLOBAL\r\n" + crlf(
+        "moduleData: \n"
+        "   0:\n"
+        "      type: TYPE_MULTIMODULE\n"
+        "      subType: 6,3\n"
+        "      channelsStart: 0\n"
+        "      channelsCount: 8\n"
+        "      failsafeMode: NOT_SET\n"
+        "      mod: \n"
+        "         multi: \n"
+        "            disableTelemetry: 0\n"
+        "            disableMapping: 0\n"
+        "            autoBindMode: 0\n"
+        "            lowPowerMode: 0\n"
+        "            receiverTelemetryOff: 0\n"
+        "            receiverHigherChannels: 0\n"
+        "            optionValue: 0\n"))
+    m = sub(m, "potsWarnEnabled: 0\r\n", "potsWarnEnabled: 0\r\n" + crlf(
+        "telemetrySensors: \n"
+        + sensor(0, "id: 8192", "Erpm", 18, 0, 1, custom(1, 1))
+        + sensor(1, "id: 8194", "Pack", 1, 2, 1, custom(0, 0))
+        + sensor(2, "id: 31488", "7B00", 0, 0, 0, custom(0, 0))
+        + sensor(3, "id: 0", "Cell", 1, 2, 1,
+                 "         cell: \n            source: 2\n            index: 0\n",
+                 typ="TYPE_CALCULATED", id2="formula: FORMULA_CELL")))
+    write(radio, "describe", "telemetry.yml", m)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
@@ -443,6 +489,7 @@ def main():
         describe_models(radio, dump(backend_dir, radio, "model"))
         simulate_models(radio, dump(backend_dir, radio, "model"))
         screens_model(radio, dump(backend_dir, radio, "model"))
+        telemetry_model(radio, dump(backend_dir, radio, "model"))
         radios(radio, dump(backend_dir, radio, "radio"))
         with open(os.path.join(HERE, radio, "valid", "RADIO", "radio.yml"), "rb") as f:
             describe_radio(radio, f.read())
