@@ -16,4 +16,8 @@ int dumpDefault(const std::string& what, std::string& out);
 int roundtripDump(const std::string& path, const std::string& forceType,
                   std::string& out);
 
+// EdgeTX's own writer output for the model currently loaded in g_model
+// (what the radio would write back), without reloading anything.
+std::string currentModelText();
+
 void backendInit();

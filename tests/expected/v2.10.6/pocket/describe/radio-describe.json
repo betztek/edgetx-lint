@@ -6,6 +6,7 @@
     "radio": "pocket",
     "edgetx": "v2.10.6"
   },
+  "builtin_widgets": [],
   "radio": {
     "file": "tests/fixtures/pocket/describe/RADIO-describe/radio.yml",
     "kind": "radio",
@@ -697,6 +698,11 @@
         "critical": 42
       },
       "telemetry_sensors": [],
+      "screens": [],
+      "topbar": {
+        "zones": []
+      },
+      "telemetry_screens": [],
       "extended_limits": false,
       "helicopter": false
     }

@@ -335,6 +335,72 @@ def simulate_models(radio, model):
     write(radio, d, "arm.yml", m)
 
 
+def screens_model(radio, model):
+    """describe/screens.yml: one telemetry sensor (slot 1, VFAS) and screen
+    content that points at it by position (tele(0)) and at an empty slot
+    (tele(5)), plus a radio source. TX16S: main-view widgets and the top bar;
+    Pocket: a VALUES and a BARS telemetry screen. Blocks in 2.10.6's writer
+    format (the sensor block as that writer emits it)."""
+    m = sub(model, 'name: ""', 'name: "Scr"')  # first name: mixData[0] (max 6)
+    m = sub(m, "potsWarnEnabled: 0\r\n", "potsWarnEnabled: 0\r\n" + crlf(
+        "telemetrySensors: \n"
+        "   0:\n"
+        "      id1: \n"
+        "         id: 513\n"
+        "      id2: \n"
+        "         instance: 1\n"
+        '      label: "VFAS"\n'
+        "      subId: 0\n"
+        "      type: TYPE_CUSTOM\n"
+        "      unit: 1\n"
+        "      prec: 2\n"
+        "      autoOffset: 0\n"
+        "      filter: 0\n"
+        "      logs: 0\n"
+        "      persistent: 0\n"
+        "      onlyPositive: 0\n"
+        "      cfg: \n"
+        "         custom: \n"
+        "            ratio: 0\n"
+        "            offset: 0\n"))
+
+    def value_widget(ind, n, src):
+        p = " " * ind
+        return (f"{p}{n}:\n{p}   widgetName: \"Value\"\n{p}   widgetData: \n"
+                f"{p}      options: \n{p}         0:\n{p}            type: Source\n"
+                f"{p}            value: \n{p}               source: {src}\n")
+
+    if b"screenData:" in m:
+        m = sub(m, '      LayoutId: "Layout2P1"\r\n      layoutData: \r\n', crlf(
+            '      LayoutId: "Layout2P1"\n      layoutData: \n         zones: \n'
+            + value_widget(12, 0, "tele(0)") + value_widget(12, 1, "tele(5)")))
+        m = sub(m, "view: 0\r\n", crlf(
+            "topbarData: \n   zones: \n" + value_widget(6, 0, "TX_VOLTAGE") + "view: 0\n"))
+    else:
+        m = sub(m, "view: 0\r\n", crlf(
+            "screens: \n"
+            "   0:\n"
+            "      type: VALUES\n"
+            "      u: \n"
+            "         lines: \n"
+            "            0:\n"
+            "               sources: \n"
+            "                  0:\n"
+            "                     val: tele(0)\n"
+            "                  1:\n"
+            "                     val: TX_VOLTAGE\n"
+            "   1:\n"
+            "      type: BARS\n"
+            "      u: \n"
+            "         bars: \n"
+            "            0:\n"
+            "               source: tele(0)\n"
+            "               barMin: 0\n"
+            "               barMax: 100\n"
+            "view: 0\n"))
+    write(radio, "describe", "screens.yml", m)
+
+
 def radios(radio, rad):
     rad = sub(rad, "manuallyEdited: 0", "manuallyEdited: 0")  # sanity
     os.makedirs(os.path.join(HERE, radio, "valid", "RADIO"), exist_ok=True)
@@ -376,6 +442,7 @@ def main():
         models(radio, dump(backend_dir, radio, "model"))
         describe_models(radio, dump(backend_dir, radio, "model"))
         simulate_models(radio, dump(backend_dir, radio, "model"))
+        screens_model(radio, dump(backend_dir, radio, "model"))
         radios(radio, dump(backend_dir, radio, "radio"))
         with open(os.path.join(HERE, radio, "valid", "RADIO", "radio.yml"), "rb") as f:
             describe_radio(radio, f.read())

@@ -32,7 +32,9 @@ edgetx-lint list        # installed radio / EdgeTX backends
 
 `describe` prints facts JSON about what the radio loads (inputs, mixes,
 outputs, switches, modules, ... with the radio's own names), for
-documentation generators. Schema and lint-gate rules: `docs/DESCRIBE.md`.
+documentation generators, including screen layouts, widgets and telemetry
+screens with the sensor each one reads (v0.3.1). Schema and lint-gate rules:
+`docs/DESCRIBE.md`.
 
 `simulate` runs EdgeTX's own mixer on a model through a JSON scenario (move
 sticks and switches, connect a trainer student, inject telemetry, wait) and

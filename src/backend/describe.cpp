@@ -35,6 +35,15 @@
 #include "hal/adc_driver.h"
 #include "switches.h"
 #include "analogs.h"
+#if defined(COLORLCD)
+#if __has_include("mainview/widget.h")
+#include "mainview/widget.h"  // 2.11+: WidgetFactory::getRegisteredWidgets()
+#define ETX_REGISTERED_WIDGETS() WidgetFactory::getRegisteredWidgets()
+#else
+#include "widget.h"  // 2.10: free function
+#define ETX_REGISTERED_WIDGETS() getRegisteredWidgets()
+#endif
+#endif
 
 // ---------------------------------------------------------------- JSON
 
@@ -291,6 +300,7 @@ const char* sourceKind(mixsrc_t a)
   if (a >= MIXSRC_FIRST_CH && a <= MIXSRC_LAST_CH) return "channel";
   if (a >= MIXSRC_FIRST_GVAR && a <= MIXSRC_LAST_GVAR) return "gvar";
   if (a >= MIXSRC_FIRST_TIMER && a <= MIXSRC_LAST_TIMER) return "timer";
+  if (a >= MIXSRC_TX_VOLTAGE && a < MIXSRC_FIRST_TIMER) return "radio";  // TX battery, time, GPS...
   if (a >= MIXSRC_FIRST_TELEM) return "telemetry";
   return "other";
 }
@@ -311,6 +321,19 @@ J sourceRef(mixsrc_t src, const std::string& raw)
     j.set("index", (long)(a - MIXSRC_FIRST_GVAR + 1));
   else if (a >= MIXSRC_FIRST_LOGICAL_SWITCH && a <= MIXSRC_LAST_LOGICAL_SWITCH)
     j.set("index", (long)(a - MIXSRC_FIRST_LOGICAL_SWITCH + 1));
+  else if (a >= MIXSRC_FIRST_TELEM && a <= MIXSRC_LAST_TELEM) {
+    // sources point at sensors by POSITION (tele(n)): deleting and
+    // rediscovering sensors renumbers them, so say which sensor this is now
+    int k = (a - MIXSRC_FIRST_TELEM) / 3;
+    static const char* fields[] = {"value", "min", "max"};
+    J sn = J::obj();
+    sn.set("index", (long)k + 1);
+    std::string l = FSTR(g_model.telemetrySensors[k].label);
+    sn.set("label", l);
+    sn.set("exists", !l.empty());
+    sn.set("field", fields[(a - MIXSRC_FIRST_TELEM) % 3]);
+    j.set("sensor", sn);
+  }
   return j;
 }
 
@@ -793,6 +816,175 @@ J switchWarnings()
   return arr;
 }
 
+// ---------------------------------------------------------------- screens
+//
+// Main-view layouts/widgets (color radios) and telemetry screens (128x64)
+// are read from EdgeTX's own writer output of the loaded model: their
+// in-memory layout differs a lot between versions (fixed arrays in 2.10/2.11,
+// std::string/std::vector in 2.12), the writer format does not. Source tokens
+// are turned back into sources by EdgeTX's own reader (r_mixSrcRaw, reached
+// through a schema node that uses it).
+
+struct WNode {
+  std::string key, value;
+  std::vector<WNode> kids;
+  const WNode* get(const std::string& k) const
+  {
+    for (auto& c : kids)
+      if (c.key == k) return &c;
+    return nullptr;
+  }
+  std::string val(const std::string& k) const
+  {
+    const WNode* c = get(k);
+    return c ? c->value : std::string();
+  }
+};
+
+// Parse EdgeTX writer output (3-space indents, "key: value" / "key: " /
+// "N:"; list items " -" are skipped, none occur in the screen sections).
+WNode parseWriterText(const std::string& text)
+{
+  WNode root;
+  std::vector<std::pair<int, WNode*>> stack{{-1, &root}};
+  size_t pos = 0;
+  while (pos < text.size()) {
+    size_t e = text.find('\n', pos);
+    std::string line = text.substr(pos, e == std::string::npos ? std::string::npos : e - pos);
+    pos = e == std::string::npos ? text.size() : e + 1;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    size_t ind = line.find_first_not_of(' ');
+    if (ind == std::string::npos || line[ind] == '-') continue;
+    std::string body = line.substr(ind);
+    size_t c = body.find(':');
+    if (c == std::string::npos) continue;
+    WNode n;
+    n.key = body.substr(0, c);
+    std::string v = body.substr(c + 1);
+    while (!v.empty() && v[0] == ' ') v.erase(0, 1);
+    while (!v.empty() && v.back() == ' ') v.pop_back();
+    if (v.size() >= 2 && v.front() == '"' && v.back() == '"') v = v.substr(1, v.size() - 2);
+    n.value = v;
+    while (stack.size() > 1 && stack.back().first >= (int)ind) stack.pop_back();
+    WNode* parent = stack.back().second;
+    parent->kids.push_back(n);
+    stack.push_back({(int)ind, &parent->kids.back()});
+  }
+  return root;
+}
+
+// numbered children ("0:", "1:", ...) in order
+std::vector<std::pair<int, const WNode*>> indexed(const WNode* n)
+{
+  std::vector<std::pair<int, const WNode*>> v;
+  if (!n) return v;
+  for (auto& c : n->kids)
+    if (!c.key.empty() && std::all_of(c.key.begin(), c.key.end(), ::isdigit))
+      v.push_back({atoi(c.key.c_str()), &c});
+  return v;
+}
+
+J sourceFromToken(const std::string& raw)
+{
+  const YamlNode* n = Schema::sub(S.swash, "collectiveSource");
+  if (!n || n->type != YDT_UNSIGNED || !n->u._cust.cust_to_uint) {
+    J j = J::obj();
+    j.set("raw", raw);
+    return j;
+  }
+  mixsrc_t src = (mixsrc_t)n->u._cust.cust_to_uint(n, raw.c_str(), (uint8_t)raw.size());
+  return sourceRef(src, raw);
+}
+
+J optionsJson(const WNode* opts, const char* key)
+{
+  J arr = J::arr();
+  for (auto& o : indexed(opts)) {
+    J x = J::obj();
+    x.set(key, (long)o.first + 1);
+    std::string type = o.second->val("type");
+    if (type == "None") continue;  // unset slot (2.12 writes them for layouts)
+    x.set("type", type);
+    const WNode* v = o.second->get("value");
+    std::string raw = v && !v->kids.empty() ? v->kids[0].value : std::string();
+    x.set("raw", raw);
+    if (type == "Source") x.set("source", sourceFromToken(raw));
+    arr.push(x);
+  }
+  return arr;
+}
+
+J zonesJson(const WNode* zones)
+{
+  J arr = J::arr();
+  for (auto& z : indexed(zones)) {
+    J x = J::obj();
+    x.set("zone", (long)z.first + 1);
+    x.set("widget", z.second->val("widgetName"));
+    const WNode* wd = z.second->get("widgetData");
+    x.set("options", optionsJson(wd ? wd->get("options") : nullptr, "option"));
+    arr.push(x);
+  }
+  return arr;
+}
+
+void screensJson(J& m)
+{
+  WNode root = parseWriterText(currentModelText());
+  J screens = J::arr();
+  for (auto& sc : indexed(root.get("screenData"))) {
+    J x = J::obj();
+    x.set("screen", (long)sc.first + 1);
+    x.set("layout", sc.second->val("LayoutId"));
+    const WNode* ld = sc.second->get("layoutData");
+    x.set("zones", zonesJson(ld ? ld->get("zones") : nullptr));
+    x.set("layout_options", optionsJson(ld ? ld->get("options") : nullptr, "option"));
+    screens.push(x);
+  }
+  m.set("screens", screens);
+  const WNode* tb = root.get("topbarData");
+  J top = J::obj();
+  top.set("zones", zonesJson(tb ? tb->get("zones") : nullptr));
+  m.set("topbar", top);
+
+  J tele = J::arr();
+  for (auto& sc : indexed(root.get("screens"))) {
+    J x = J::obj();
+    x.set("screen", (long)sc.first + 1);
+    std::string type = sc.second->val("type");
+    x.set("type", type);
+    const WNode* u = sc.second->get("u");
+    J lines = J::arr(), bars = J::arr();
+    for (auto& ln : indexed(u ? u->get("lines") : nullptr)) {
+      J l = J::obj();
+      l.set("line", (long)ln.first + 1);
+      J srcs = J::arr();
+      for (auto& sv : indexed(ln.second->get("sources"))) {
+        J so = J::obj();
+        so.set("column", (long)sv.first + 1);
+        so.set("source", sourceFromToken(sv.second->val("val")));
+        srcs.push(so);
+      }
+      l.set("sources", srcs);
+      lines.push(l);
+    }
+    for (auto& b : indexed(u ? u->get("bars") : nullptr)) {
+      J l = J::obj();
+      l.set("bar", (long)b.first + 1);
+      l.set("source", sourceFromToken(b.second->val("source")));
+      l.set("min_raw", b.second->val("barMin"));
+      l.set("max_raw", b.second->val("barMax"));
+      bars.push(l);
+    }
+    x.set("lines", lines);
+    x.set("bars", bars);
+    const WNode* sp = u ? u->get("script") : nullptr;
+    x.set("script", sp ? J::str(sp->val("file")) : J::null());
+    tele.push(x);
+  }
+  m.set("telemetry_screens", tele);
+}
+
 J describeModel(const std::string& path, const FileResult& r,
                 const std::map<int, MultiProto>& multi, bool haveMulti)
 {
@@ -841,6 +1033,7 @@ J describeModel(const std::string& path, const FileResult& r,
     sensors.push(s);
   }
   m.set("telemetry_sensors", sensors);
+  screensJson(m);
   m.set("extended_limits", (bool)g_model.extendedLimits);
   m.set("helicopter", g_model.swashR.type != SWASH_TYPE_NONE);
   return m;
@@ -943,6 +1136,16 @@ int describeFiles(FILE* out, const std::vector<std::string>& files, const Descri
   tool.set("radio", LINT_RADIO);
   tool.set("edgetx", LINT_EDGETX_TAG);
   doc.set("tool", tool);
+  // Widgets compiled into this EdgeTX build (colour radios). A zone's stored
+  // widget name must equal one of these or a Lua widget's name exactly, or
+  // the radio leaves the zone empty (getWidgetFactory() uses strcmp).
+  {
+    J w = J::arr();
+#if defined(COLORLCD)
+    for (auto* f : ETX_REGISTERED_WIDGETS()) w.push(J::str(f->getName()));
+#endif
+    doc.set("builtin_widgets", w);
+  }
 
   int errors = 0, warnings = 0;
   auto count = [&](const FileResult& r) {

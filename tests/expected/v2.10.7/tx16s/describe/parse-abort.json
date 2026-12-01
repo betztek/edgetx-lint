@@ -6,6 +6,17 @@
     "radio": "tx16s",
     "edgetx": "v2.10.7"
   },
+  "builtin_widgets": [
+    "Date Time",
+    "Gauge",
+    "Internal GPS",
+    "ModelBmp",
+    "Outputs",
+    "Radio Info",
+    "Text",
+    "Timer",
+    "Value"
+  ],
   "radio": {
     "file": "tests/fixtures/tx16s/valid/RADIO/radio.yml",
     "kind": "radio",
@@ -389,6 +400,11 @@
         "critical": 42
       },
       "telemetry_sensors": [],
+      "screens": [],
+      "topbar": {
+        "zones": []
+      },
+      "telemetry_screens": [],
       "extended_limits": false,
       "helicopter": false
     }

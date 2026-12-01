@@ -245,6 +245,31 @@ def describe_semantics(radio, tag, name, doc):
                   f"mixes after the abort line still described: {lines}")
         else:
             check(lines == [1, 2, 3, 4], f"mixes {lines}")
+    elif name == "screens":
+        check(model["lint"]["errors"] == 0 and model["lint"]["warnings"] == 0,
+              f"expected clean lint, got {sorted(lint_rules(model))}")
+        vfas = {"index": 1, "label": "VFAS", "exists": True, "field": "value"}
+        empty = {"index": 6, "label": "", "exists": False, "field": "value"}
+        if model["screens"]:  # color radio: main view + top bar
+            check(not model["telemetry_screens"], "telemetry screens on a color radio")
+            bw = doc["builtin_widgets"]
+            check({"Value", "Timer", "Outputs"} <= set(bw), f"builtin widgets {bw}")
+            z = model["screens"][0]["zones"]
+            got = [(x["zone"], x["widget"], x["options"][0]["source"].get("sensor")) for x in z]
+            check(got == [(1, "Value", vfas), (2, "Value", empty)], f"zones {got}")
+            check(z[0]["options"][0]["raw"] == "tele(0)", "raw token")
+            tb = model["topbar"]["zones"]
+            check(len(tb) == 1 and tb[0]["options"][0]["source"]["kind"] == "radio"
+                  and tb[0]["options"][0]["raw"] == "TX_VOLTAGE", f"topbar {tb}")
+        else:  # 128x64: telemetry screens
+            ts = model["telemetry_screens"]
+            check([t["type"] for t in ts] == ["VALUES", "BARS"], f"types {ts}")
+            src = [c["source"] for c in ts[0]["lines"][0]["sources"]]
+            check(src[0].get("sensor") == vfas and src[1]["kind"] == "radio", f"line 1 {src}")
+            b = ts[1]["bars"][0]
+            check(b["source"].get("sensor") == vfas and b["max_raw"] == "100", f"bar {b}")
+            check(not model["topbar"]["zones"], "topbar on a 128x64 radio")
+            check(doc["builtin_widgets"] == [], "builtin widgets on a 128x64 radio")
     elif name == "rich":
         check(model["name"] == "Rich", f"name {model['name']!r}")
         t = model["timers"]

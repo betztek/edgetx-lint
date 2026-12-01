@@ -177,13 +177,17 @@ struct Level {
 };
 
 // Identity of one stored value: schema node + storage bit offset + the
-// walker's element-index chain. The chain matters for size-0 arrays (e.g.
-// 2.11+ colour-screen widget options), whose elements share a bit offset.
+// walker's depth and element-index chain. The chain matters for size-0
+// arrays (e.g. 2.11+ colour-screen widget options), whose elements share a
+// bit offset. The depth matters where one struct is used at two depths with
+// size-0 storage: 2.12 keeps widget names/options outside the struct, so
+// screenData[0].layoutData.zones[0] and topbarData.zones[0] would otherwise
+// share node, offset and an all-zero chain.
 using ValKey = std::tuple<const YamlNode*, uint32_t, std::string>;
 
 static std::string elmtChain(YamlTreeWalker& w)
 {
-  std::string c;
+  std::string c = std::to_string(w.getLevel()) + ':';
   for (uint8_t i = 0; i < NODE_STACK_DEPTH; ++i) {
     c += std::to_string(w.getElmts(i));
     c += ',';
@@ -1010,6 +1014,11 @@ int dumpDefault(const std::string& what, std::string& out)
     return 2;
   }
   return 0;
+}
+
+std::string currentModelText()
+{
+  return generateText(get_modeldata_nodes(), (uint8_t*)&g_model, nullptr);
 }
 
 int roundtripDump(const std::string& path, const std::string& forceType,

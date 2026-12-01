@@ -70,7 +70,7 @@ the meaning of a key bumps it.
 | Shape | Keys |
 |---|---|
 | `SWITCH` | `raw`, `text`, `kind` (`none` `switch` `multipos` `trim` `logical` `on` `one` `flight_mode` `telemetry` `other`), `negated` (only if true). `switch`: `switch` (name), `position` (`up` `middle` `down`). `logical`/`flight_mode`: `index` (L: 1-based, FM: 0-based). `multipos`: `position` (1-based). |
-| `SOURCE` | `raw`, `text`, `kind` (`none` `input` `lua` `stick` `pot` `constant` `heli` `trim` `switch` `logical` `trainer` `channel` `gvar` `timer` `telemetry` `other`), `negated`, `index` (1-based, for `input` `channel` `gvar` `logical`). |
+| `SOURCE` | `raw`, `text`, `kind` (`none` `input` `lua` `stick` `pot` `constant` `heli` `trim` `switch` `logical` `trainer` `channel` `gvar` `timer` `radio` (TX battery, time, GPS; since v0.3.1, before `other`) `telemetry` `other`), `negated`, `index` (1-based, for `input` `channel` `gvar` `logical`). `telemetry` (since v0.3.1): `sensor` = `index` (1-based sensor slot), `label` (`""` if the slot is empty), `exists`, `field` (`value` `min` `max`). Sources point at sensors **by slot** (`tele(n)`): deleting and rediscovering sensors renumbers them, so `sensor` says which one the source hits now. |
 | `VALUE` | A number that may hold a GVar or (2.11+) a source. `raw`, `text`; then either `value` (number, unit applied) or `gvar` (1-based) + `negated`, or (2.11+) `source` (`SOURCE`). |
 | `FMMASK` | `mask` (bit i set = off in FM i), `active_in` (list of FM numbers), `text` (`all`, `none`, `FM0,FM2`). |
 | `CURVE` | `type` (`diff` `expo` `func` `custom`), `value` (`VALUE` for diff/expo, number otherwise), `text` (`""` when diff/expo 0). |
@@ -105,10 +105,22 @@ EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`
 | `special_functions[]` | Used ones: `index` (1-based), `switch`, `func`, `def` (writer tokens), `enabled`. |
 | `global_variables[]` | GVars with a name or a non-zero value: `index` (1-based), `name`, `unit` (`%` or `""`), `prec`, `values[]` (`fm` + `value`, or `fm` + `uses_fm`; FMs that just inherit FM0 are left out). |
 | `switch_warnings[]` | Start-up switch warnings: `switch`, `position` (writer token, e.g. `up`, `mid`, `down`). Since v0.2.1. `switch_warning` (a string) is deprecated: v0.2.0 read a legacy key, so it is always `""`; it goes away in schema 2. |
+| `screens[]` | Colour radios, since v0.3.1. Main-view screens: `screen` (1-based), `layout` (`LayoutId`, e.g. `Layout2P1`), `zones[]` (`ZONE`), `layout_options[]` (`OPTION`; unset slots left out). |
+| `topbar` | Colour radios, since v0.3.1: `zones[]` (`ZONE`). Empty on 128×64 radios. |
+| `telemetry_screens[]` | 128×64 radios, since v0.3.1: `screen` (1-based), `type` (`VALUES` `BARS` `SCRIPT` `NONE`), `lines[]` (`line`, `sources[]` = `column` + `source`), `bars[]` (`bar`, `source`, `min_raw`, `max_raw`), `script` (file name or null). |
 | `throttle_warning_disabled`, `rssi_alarms` (`disabled`, `warning`, `critical`), `telemetry_sensors[]` (`index`, `label`), `extended_limits`, `helicopter` | As loaded. |
+
+`ZONE` = `zone` (1-based slot of the layout or top bar), `widget` (name as stored; EdgeTX
+stores at most 12 characters, e.g. `"BattCheck (A"` for the Lua widget
+"BattCheck (Analog)"), `options[]` (`OPTION`). `OPTION` = `option` (1-based,
+the widget's own option order), `type` (`Source` `Signed` `Unsigned` `Bool`
+`String` `Color`), `raw` (writer token), and for `Source` a `source`
+(`SOURCE`). Screens are read from EdgeTX's writer output of the loaded model,
+because their in-memory layout changes between versions; source tokens are
+decoded by EdgeTX's own reader.
 
 ## Not (yet) covered
 
-Curves' points, telemetry sensor details, Lua scripts, colour-screen
-widgets/layouts, the trainer channel map, and `postModelLoad()` fix-ups (not
+Curves' points, telemetry sensor details, Lua scripts, which option of a
+Lua widget means what (option numbers only), the theme, the trainer channel map, and `postModelLoad()` fix-ups (not
 simulated, same as `check`). Add keys as rc-config's docs need them.
