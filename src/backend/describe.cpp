@@ -35,6 +35,9 @@
 #include "hal/adc_driver.h"
 #include "switches.h"
 #include "analogs.h"
+#if __has_include("telemetry/spektrum.h")
+#include "telemetry/spektrum.h"  // spektrumSetDefault
+#endif
 #if defined(COLORLCD)
 #if __has_include("mainview/widget.h")
 #include "mainview/widget.h"  // 2.11+: WidgetFactory::getRegisteredWidgets()
@@ -928,6 +931,194 @@ J zonesJson(const WNode* zones)
   return arr;
 }
 
+// ---------------------------------------------------------------- telemetry sensors
+
+// Telemetry protocols the model's enabled modules speak. EdgeTX picks the
+// protocol at runtime from the module driver (multi.cpp, crossfire.cpp, ...),
+// not from the model, so this maps module type / Multi RF protocol to the
+// protocol whose setTelemetryValue() call discovers the sensors.
+struct SensorProto {
+  const char* name;
+  int proto;
+};
+
+std::vector<SensorProto> modelSensorProtocols()
+{
+  std::vector<SensorProto> v;
+  auto add = [&](const char* n, int p) {
+    for (auto& x : v)
+      if (x.proto == p) return;
+    v.push_back({n, p});
+  };
+  for (int i = 0; i < NUM_MODULES; ++i) {
+    const ModuleData& md = g_model.moduleData[i];
+    switch (md.type) {
+#if defined(MULTIMODULE)
+      case MODULE_TYPE_MULTIMODULE:
+        switch (md.multi.rfProtocol) {
+          case MODULE_SUBTYPE_MULTI_DSM2: add("spektrum", PROTOCOL_TELEMETRY_SPEKTRUM); break;
+          case MODULE_SUBTYPE_MULTI_FRSKY: add("frsky_d", PROTOCOL_TELEMETRY_FRSKY_D); break;
+          case MODULE_SUBTYPE_MULTI_FRSKYX:
+          case MODULE_SUBTYPE_MULTI_FRSKYX2:
+          case MODULE_SUBTYPE_MULTI_FRSKY_R9: add("frsky_sport", PROTOCOL_TELEMETRY_FRSKY_SPORT); break;
+          default: break;
+        }
+        break;
+#endif
+#if defined(CROSSFIRE)
+      case MODULE_TYPE_CROSSFIRE: add("crossfire", PROTOCOL_TELEMETRY_CROSSFIRE); break;
+#endif
+#if defined(GHOST)
+      case MODULE_TYPE_GHOST: add("ghost", PROTOCOL_TELEMETRY_GHOST); break;
+#endif
+      default: break;
+    }
+  }
+  return v;
+}
+
+std::string hex4(uint16_t id)
+{
+  char b[8];
+  snprintf(b, sizeof(b), "%04X", id);
+  return b;
+}
+
+const char* unitText(uint8_t unit)
+{
+  return unit <= UNIT_MAX ? (const char*)STR_VTELEMUNIT[unit] : "";
+}
+
+// What EdgeTX's own discovery (setTelemetryValue -> <proto>SetDefault) would
+// create for this sensor's id/subId/instance. Run on the sensor's slot and
+// restored afterwards. Unknown ids get the 4-digit hex id as label
+// (TelemetrySensor::init(uint16_t)).
+//
+// Only protocols whose SetDefault looks the id up with a bounded table search
+// (Spektrum, FrSky S.Port, FrSky D) are run. crossfireSetDefault and
+// ghostSetDefault index their tables by id/subId unchecked: EdgeTX only calls
+// them with ids its decoder produced, and a sensor discovered by another
+// module (a model with Multi + CRSF) reads past the table (crashed 2.10.6).
+// For those only "protocol" is reported.
+J discoveredAs(int idx, const SensorProto& p)
+{
+  TelemetrySensor saved;
+  memcpy((void*)&saved, (const void*)&g_model.telemetrySensors[idx], sizeof(saved));
+  TelemetrySensor& s = g_model.telemetrySensors[idx];
+  uint16_t id = saved.id;
+  uint8_t subId = saved.subId, instance = saved.instance;
+  memset((void*)&s, 0, sizeof(s));
+  bool ran = true;
+  switch (p.proto) {
+#if defined(MULTIMODULE)
+    case PROTOCOL_TELEMETRY_SPEKTRUM: spektrumSetDefault(idx, id, subId, instance); break;
+    case PROTOCOL_TELEMETRY_FRSKY_SPORT: frskySportSetDefault(idx, id, subId, instance); break;
+    case PROTOCOL_TELEMETRY_FRSKY_D: frskyDSetDefault(idx, id); break;
+#endif
+    default: ran = false; break;
+  }
+  J j = J::obj();
+  j.set("protocol", p.name);
+  if (ran) {
+    std::string l = FSTR(s.label);
+    j.set("label", l);
+    j.set("known", l != hex4(id));
+    J u = J::obj();
+    u.set("raw", (long)s.unit);
+    u.set("text", unitText(s.unit));
+    j.set("unit", u);
+    j.set("prec", (long)s.prec);
+  }
+  memcpy((void*)&g_model.telemetrySensors[idx], (const void*)&saved, sizeof(saved));
+  return j;
+}
+
+J telemetrySensors()
+{
+  static const char* formulas[] = {"add", "average", "min", "max", "multiply",
+                                   "totalize", "cell", "consumption", "dist"};
+  auto protos = modelSensorProtocols();
+  J sensors = J::arr();
+  for (int i = 0; i < MAX_TELEMETRY_SENSORS; ++i) {
+    const TelemetrySensor& t = g_model.telemetrySensors[i];
+    std::string l = FSTR(t.label);
+    if (l.empty()) continue;
+    J s = J::obj();
+    s.set("index", i + 1);
+    s.set("label", l);
+    bool calc = t.type == TELEM_TYPE_CALCULATED;
+    s.set("type", calc ? "calculated" : "custom");
+    J u = J::obj();
+    u.set("raw", (long)t.unit);
+    u.set("text", unitText(t.unit));
+    s.set("unit", u);
+    s.set("prec", (long)t.prec);
+    s.set("logs", (bool)t.logs);
+    s.set("persistent", (bool)t.persistent);
+    s.set("filter", (bool)t.filter);
+    s.set("auto_offset", (bool)t.autoOffset);
+    s.set("only_positive", (bool)t.onlyPositive);
+    // CSV column EdgeTX's logs.cpp writeHeader() gives this sensor
+    if (t.logs) {
+      uint8_t unit = t.unit == UNIT_CELLS ? (uint8_t)UNIT_VOLTS : t.unit;
+      std::string col = l.substr(0, TELEM_LABEL_LEN);
+      if (UNIT_RAW < unit && unit < UNIT_FIRST_VIRTUAL)
+        col += "(" + std::string(unitText(unit)).substr(0, 3) + ")";
+      s.set("log_column", col);
+    } else {
+      s.set("log_column", J::null());
+    }
+    if (calc) {
+      uint8_t f = t.formula;
+      s.set("formula", f <= TELEM_FORMULA_DIST ? formulas[f] : "?");
+      J src = J::arr();
+      auto ref = [&](int v) {  // 1-based slot, 0 = none, negative = subtracted
+        J r = J::obj();
+        int k = v < 0 ? -v : v;
+        r.set("index", (long)k);
+        std::string sl = k >= 1 && k <= MAX_TELEMETRY_SENSORS
+                             ? FSTR(g_model.telemetrySensors[k - 1].label)
+                             : std::string();
+        r.set("label", sl);
+        r.set("exists", !sl.empty());
+        if (v < 0) r.set("negated", true);
+        src.push(r);
+      };
+      switch (f) {
+        case TELEM_FORMULA_CELL:
+          if (t.cell.source) ref(t.cell.source);
+          s.set("cell_index", (long)t.cell.index);
+          break;
+        case TELEM_FORMULA_CONSUMPTION:
+        case TELEM_FORMULA_TOTALIZE:
+          if (t.consumption.source) ref(t.consumption.source);
+          break;
+        case TELEM_FORMULA_DIST:
+          if (t.dist.gps) ref(t.dist.gps);
+          if (t.dist.alt) ref(t.dist.alt);
+          break;
+        default:
+          for (int k = 0; k < 4; ++k)
+            if (t.calc.sources[k]) ref(t.calc.sources[k]);
+          break;
+      }
+      s.set("sources", src);
+    } else {
+      s.set("id", (long)t.id);
+      s.set("id_hex", "0x" + hex4(t.id));
+      s.set("sub_id", (long)t.subId);
+      s.set("instance", (long)t.instance);
+      s.set("ratio", (long)t.custom.ratio);
+      s.set("offset", (long)t.custom.offset);
+      J d = J::arr();
+      for (auto& p : protos) d.push(discoveredAs(i, p));
+      s.set("discovered_as", d);
+    }
+    sensors.push(s);
+  }
+  return sensors;
+}
+
 void screensJson(J& m)
 {
   WNode root = parseWriterText(currentModelText());
@@ -1023,16 +1214,7 @@ J describeModel(const std::string& path, const FileResult& r,
     a.set("critical", (long)g_model.rfAlarms.critical);
     m.set("rssi_alarms", a);
   }
-  J sensors = J::arr();
-  for (int i = 0; i < MAX_TELEMETRY_SENSORS; ++i) {
-    std::string l = FSTR(g_model.telemetrySensors[i].label);
-    if (l.empty()) continue;
-    J s = J::obj();
-    s.set("index", i + 1);
-    s.set("label", l);
-    sensors.push(s);
-  }
-  m.set("telemetry_sensors", sensors);
+  m.set("telemetry_sensors", telemetrySensors());
   screensJson(m);
   m.set("extended_limits", (bool)g_model.extendedLimits);
   m.set("helicopter", g_model.swashR.type != SWASH_TYPE_NONE);

@@ -74,6 +74,28 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | After step 6: helis | rc-config README step 9 |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
 
+## describe: telemetry sensors (v0.3.2, 2026-12-01, PR pending)
+
+- **Why:** rc-config documents each plane's sensors and checks them with a
+  logged bench run (rc-config `docs/TELEMETRY-BENCH.md`,
+  `scripts/telemetry_log.py`). The docs showed only "28 sensors discovered".
+- **What:** `telemetry_sensors[]` gains type, unit, prec, flags, ids,
+  ratio/offset or formula + sources, `log_column` (the SD-log CSV header,
+  built like `logs.cpp` `writeHeader()`: label + `(unit)`, cells as V) and
+  `discovered_as[]`: per protocol of the model's enabled modules, what
+  `<proto>SetDefault()` creates for that id. It runs on the sensor's own slot
+  with save/restore (memcpy), so the loaded state is unchanged.
+- **Crash found on the way:** `crossfireSetDefault` (and `ghostSetDefault`)
+  index their tables by id/subId without bounds checks. A model with Multi
+  and a CRSF module whose sensors came from Multi segfaulted the 2.10.6
+  backend. Only Spektrum, FrSky S.Port and FrSky D (bounded table searches)
+  are decoded; Crossfire/Ghost report the protocol only.
+- **Result on rc-config's Carbon Cub (2.12.5):** 21 of 28 Spektrum ids known;
+  `7B00`–`7B0C` unknown to EdgeTX; `Cycl` (0x4A04) has a name but 2.12.5's
+  table doesn't know that id.
+- **Fixture:** `describe/telemetry.yml` (Multi DSM, known / renamed / unknown
+  id, calculated cell sensor), semantics in `run_tests.py`.
+
 ## describe: screens (v0.3.1, 2026-12-01)
 
 - **Why:** widget sources and 128×64 telemetry-screen sources point at
