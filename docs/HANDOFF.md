@@ -17,16 +17,18 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | `describe` | PR #6 merged, **released in v0.2.0** (2026-11-27): `src/backend/describe.cpp`, schema `docs/DESCRIBE.md`, fixtures `tests/fixtures/*/describe/`, parity in `docs/ACCEPTANCE.md`. |
 | rc-config docs | rc-config PR #14 merged 2026-11-30: `build_docs.py`/`build_print.py` take model facts from `edgetx-lint describe` via rc-config `scripts/facts.py`; lint Action `@v0.2.0`. |
 | v0.2.1 | Released 2026-12-01 (PR #7): `switch_warnings` in describe, `version-trap` for legacy `switchWarningState` on 2.12. rc-config on `@v0.2.1` since rc-config PR #15. |
-| v0.2.2 (this branch) | describe radio facts: `board`, `inactivity_timer_min`, `global_functions`, `trainer_mix`, so rc-config can drop describe.py. Not released yet. |
+| v0.2.2 | Released 2026-12-01 (PR #8): describe radio facts (`board`, `inactivity_timer_min`, `global_functions`, `trainer_mix`). rc-config PR #17 uses them and deletes describe.py. |
+| rc-config step 7 | Rehearsed 2026-12-01 on 2.12.5 stand-ins (rc-config PR #16); tested text-edit tools in rc-config `scripts/step7/` (PR #17). Waits for the 2.12.5 upgrade. |
 
 ## Next steps, in order
 
 1. ~~Merge PR #4~~ done.
 2. ~~Release v0.1.1~~ done. **To release later:** run the Release workflow on
    `main` with input `tag: vX.Y.Z`, matching `VERSION`
-   (`mcp__github__actions_run_trigger`, `run_workflow`,
-   `workflow_id: release.yml`, `ref: main`). It builds every backend, creates
-   the tag, publishes the tarball and smoke-tests the published Action.
+   (`gh api -X POST repos/betztek/edgetx-lint/actions/workflows/release.yml/dispatches
+   -f ref=main -f 'inputs[tag]=vX.Y.Z'`; the GitHub MCP tools were retired
+   2026-12-01). It builds every backend, creates the tag, publishes the
+   tarball and smoke-tests the published Action (about 4 min).
 3. **rc-config lint:** done in rc-config PR #13 (uses `@v0.1.1`). rc-config
    is private on a free plan, so GitHub won't enforce a ruleset there.
    Instead, rc-config's `CLAUDE.md` → Git makes "`ci-ok` green on the
@@ -47,8 +49,60 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    start-up warnings load on the wrong switches (model16: SF up → SH mid;
    model00: SA–SD up → SA up, SB mid, SD up, SE mid). Re-save both on the
    radios under 2.10.x first (the radio rewrites the key as `switchWarning`).
-8. **v0.2.2:** merge this branch's PR and release, then the rc-config PR
-   that drops describe.py (print radio page from `describe`'s radio facts).
+8. ~~**v0.2.2**~~ released; rc-config PR #17 drops describe.py (merge
+   when `ci-ok` is green and the owner says so).
+9. **Proposed next: `simulate` subcommand (mixer tests).** See
+   "simulate: plan" below. Not started; needs the owner's go.
+
+## Outstanding work (all repos, 2026-12-01)
+
+| Who | What | Where |
+|---|---|---|
+| Owner | Re-save model16 (TX16S) and model00 (Pocket) on 2.10.x, send SD zips | rc-config README step 6 |
+| Owner | Night Vapor L4 sensor: EVIN or A2 | rc-config README item 11 |
+| Owner | 4-in-1 / ELRS firmware versions; DSM Tools Suite; then the 2.12.5 upgrade | rc-config README steps 4–6 |
+| Owner | Feedback on the print docs | rc-config README step 10 |
+| Owner | Optional: delete the stale `v0.1.0` tag/release | step 4 above |
+| Claude | Import the re-saved zips; confirm the 2.12.5 previews go green | rc-config CLAUDE.md "Importing a zip" |
+| Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
+| Claude | After step 6: helis | rc-config README step 9 |
+| Claude | `simulate` (if approved) | below |
+
+## simulate: plan (proposed 2026-12-01)
+
+**Why:** step 7 rebuilds every plane. Lint proves the files load as
+written, and `describe` proves what they contain, but not what they *do*:
+arming logic, the throttle cut, rates per switch position, CH5 per SE
+position, elevator compensation and the timer. The owner's bench check finds
+mistakes like these, but only after a PR is merged. The rehearsal already
+caught one by hand: an inverted CH5. `simulate` runs EdgeTX's own mixer and
+catches them in CI instead.
+
+**How:** the backend already links EdgeTX's `radiolib_native` and
+`simu_drivers`, which include the mixer (`evalMixes`), logical switches,
+timers and special functions. EdgeTX's own gtests (`radio/src/tests/mixer.cpp`)
+drive them with `simuSetSwitch()`, `anaSetFiltered()` and `evalMixes(1)`,
+then read `channelOutputs[]`. No EdgeTX patch is needed.
+
+- `edgetx-lint simulate --radio R --edgetx T RADIO/radio.yml MODEL.yml SCENARIO.json`
+- A scenario is a list of steps: set sticks/switches/pots, advance N ms,
+  expect channel outputs (± tolerance), logical switch states, timer running,
+  special function active, trainer inputs (later).
+- rc-config keeps one scenario per bench-check step per plane:
+  - arming (SF↑→↓ needed; power-on with SF↓ stays dead)
+  - timer (runs only above idle, stops when disarmed)
+  - rates (SA ↑/–/↓ → 70/85/100 % throws, same direction)
+  - SE → CH5 values
+  - SB flaps + elevator compensation
+  - trainer (SH with student inputs: REPL on Ail/Ele only)
+
+  CI runs them on every model PR.
+- **Not covered:** AS3X/SAFE in the receiver, real servo directions (the
+  manual's Control Surface Direction page), audio, telemetry-driven alarms
+  (sensor injection is possible later), binding. The bench check stays.
+- **Effort:** about 1 day for the engine and tests, plus about half a day
+  for rc-config scenarios for the 3 planes, SIM and STUDENT.
+
 
 ## describe: why and design
 
@@ -186,8 +240,12 @@ says to what the radio loads. A faithful port would keep the bugs below.
 - **Pushing:** the git proxy only accepts the session branch. Tag pushes and
   branch deletions return HTTP 403. That's why releases go through the Release
   workflow's `workflow_dispatch`, which creates the tag.
-- **GitHub:** use the GitHub MCP tools. `gh` is only for `gh api search/...`
-  (search/repositories shows whether a repo is private).
+- **GitHub:** since 2026-12-01 the GitHub MCP tools are retired here; use
+  `gh api` REST (`gh pr`/`gh issue` porcelain fails: GraphQL is refused).
+  PRs: `gh api repos/O/R/pulls -f title=… -f head=… -f base=main -F body=@file`;
+  CI: `gh api repos/O/R/commits/SHA/check-runs`; merge:
+  `gh api -X PUT repos/O/R/pulls/N/merge -f merge_method=merge -f sha=HEAD_SHA`.
+  Watching PRs still uses `subscribe_pr_activity`.
 - **Merging:** only when the owner asks in chat. Use a merge commit.
 - **rc-config:** attach with `add_repo` `access: "read"` only. Never copy its
   files into this repo. `docs/ACCEPTANCE.md` holds counts and rule names
