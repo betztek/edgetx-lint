@@ -19,6 +19,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | v0.2.1 | Released 2026-12-01 (PR #7): `switch_warnings` in describe, `version-trap` for legacy `switchWarningState` on 2.12. rc-config on `@v0.2.1` since rc-config PR #15. |
 | v0.2.2 | Released 2026-12-01 (PR #8): describe radio facts (`board`, `inactivity_timer_min`, `global_functions`, `trainer_mix`). rc-config PR #17 uses them and deletes describe.py. |
 | rc-config step 7 | Rehearsed 2026-12-01 on 2.12.5 stand-ins (rc-config PR #16); tested text-edit tools in rc-config `scripts/step7/` (PR #17). Waits for the 2.12.5 upgrade. |
+| `simulate` | Built 2026-12-01 on branch `claude/edgetx-lint-simulate-plan-buro5o` (not merged, not released; VERSION 0.3.0). rc-config's scenarios (`sim/`, same branch name there) pass on the step-7 rehearsal and fail on today's files. |
 
 ## Next steps, in order
 
@@ -51,8 +52,10 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    radios under 2.10.x first (the radio rewrites the key as `switchWarning`).
 8. ~~**v0.2.2**~~ released; rc-config PR #17 drops describe.py (merge
    when `ci-ok` is green and the owner says so).
-9. **Proposed next: `simulate` subcommand (mixer tests).** See
-   "simulate: plan" below. Not started; needs the owner's go.
+9. **`simulate` subcommand (mixer tests):** built (see "simulate: state"
+   below). Next: owner review → PR → merge → release v0.3.0 → rc-config adds
+   a `simulate` CI job (non-blocking until step 7 lands, then blocking per
+   model as each step-7 PR merges).
 
 ## Outstanding work (all repos, 2026-12-01)
 
@@ -66,9 +69,40 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | Import the re-saved zips; confirm the 2.12.5 previews go green | rc-config CLAUDE.md "Importing a zip" |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
-| Claude | `simulate` (if approved) | below |
+| Claude | `simulate`: PR, release v0.3.0, rc-config CI job | "simulate: state" below |
 
-## simulate: plan (proposed 2026-12-01)
+## simulate: state (2026-12-01)
+
+- **Engine:** `src/backend/simulate.cpp`, schema and semantics in
+  `docs/SIMULATE.md`. Loads like `describe`, then the mixer part of
+  `postModelLoad()`; 10 ms cycles of `getSwitchesPosition` → `evalMixes(1)`
+  → `doMixerPeriodicUpdates()`. Sticks via `anaSetFiltered` (calibrated),
+  switches via `simuSetSwitch`, trainer via `trainerInput[]` + validity timer,
+  telemetry via `TelemetryItem::setValue` + `telemetryStreaming`. "fired"
+  sounds = `lastFunctionTime[i]` stamped this cycle, minus the `!1x`
+  silence-period case (mirrors `isRepeatDelayElapsed()`). Zero EdgeTX patches.
+- **JSON:** `J` moved from describe.cpp to `src/backend/json.h`, plus a
+  parser in `json.cpp`.
+- **Tests:** fixtures `tests/fixtures/<radio>/simulate/arm.yml` (generate.py;
+  a 2.10.6 fixed point), scenarios `tests/fixtures/simulate/*.json`;
+  `run_tests.py` section 6 (pass, wrong expectation → exit 1, malformed
+  scenario → exit 2). Verified on v2.10.0, v2.11.8 and v2.12.5 builds.
+- **Validated against rc-config's step-7 rehearsal:** rc-config
+  `scripts/step7/rehearse.sh` (roundtrip stand-ins → step-7 edits →
+  verify.sh → `scripts/simulate.sh`). 19 scenario runs pass on the rebuilt
+  files; today's files fail 94 (TX16S) + 7 (Pocket) checks. A mutation run
+  (inverted CH5, comp sign, timer on L1, L4 duration instead of delay, L5
+  x=0, motor mix ADD, rates swapped, disarm sound at power-on, missing CH1
+  reverse, trainer ADD instead of REPL) was caught 10/10.
+- **Found while doing it:** rc-config `radio_edits.py` appended `customFn`
+  at the end of radio.yml (not EdgeTX's writer order; fixed there); the
+  Pocket's `CNT` curve is ±1 %, not ±2 % (CHANGE-PLAN corrected); expo
+  applies after trainer input, so a 70 % student arrives as 66.3 % through
+  10 % expo (documented in rc-config `sim/README.md`).
+- **Release:** bump is in `VERSION` (0.3.0). The Action is unchanged
+  (check only); rc-config runs simulate from the installed tarball.
+
+## simulate: plan (proposed 2026-12-01, kept for the reasoning)
 
 **Why:** step 7 rebuilds every plane. Lint proves the files load as
 written, and `describe` proves what they contain, but not what they *do*:
@@ -270,7 +304,7 @@ says to what the radio loads. A faithful port would keep the bugs below.
 - Version-trap ranges assume 9 GVars (true for TX16S; Pocket not verified).
 - Tier 1b Companion cross-check: deferred (needs Qt6 and Rust `rs_dfu`; see the
   README).
-- Out of scope: mixer behaviour tests (EdgeTX PR #7220),
-  simulator screenshots (PR #7668), macOS/Windows builds.
+- `simulate` limits: see `docs/SIMULATE.md` → "Not covered".
+- Out of scope: simulator screenshots (PR #7668), macOS/Windows builds.
 - `actions/checkout@v4` runs on Node 20 and gets a deprecation warning.
   Dependabot (github-actions, weekly) should open the bump.

@@ -26,12 +26,19 @@ release and runs your files through it.
 edgetx-lint check --radio tx16s --edgetx v2.12.5 MODELS/*.yml RADIO/radio.yml
 edgetx-lint check --radio pocket --format json MODELS/model01.yml
 edgetx-lint describe --radio tx16s --edgetx v2.10.6 --multi Multi.txt RADIO/radio.yml MODELS/*.yml
+edgetx-lint simulate --radio tx16s --edgetx v2.12.5 RADIO/radio.yml MODELS/model16.yml sim/*.json
 edgetx-lint list        # installed radio / EdgeTX backends
 ```
 
 `describe` prints facts JSON about what the radio loads (inputs, mixes,
 outputs, switches, modules, ... with the radio's own names), for
 documentation generators. Schema and lint-gate rules: `docs/DESCRIBE.md`.
+
+`simulate` runs EdgeTX's own mixer on a model through a JSON scenario (move
+sticks and switches, connect a trainer student, inject telemetry, wait) and
+checks channel outputs, logical switches, special functions, sounds and
+timers. It tests what a model *does*: arming, cut, rates, mode channels,
+trainer hand-over. Scenario format: `docs/SIMULATE.md`.
 
 | option | |
 |---|---|
@@ -133,8 +140,10 @@ The action downloads the matching release asset and annotates the PR.
   write with Companion, then diff both through the radio parser with the
   existing tier-2 matcher.
 - `postModelLoad()` fix-ups are not simulated.
-- Mixer behaviour tests, simulator screenshots,
-  macOS/Windows builds.
+- `simulate` does not cover the receiver (SAFE/AS3X, servo direction on the
+  airframe), audio files, trims, Lua or the start-up warning screens; see
+  `docs/SIMULATE.md`.
+- Simulator screenshots, macOS/Windows builds.
 
 ## License
 
