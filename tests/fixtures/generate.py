@@ -271,6 +271,19 @@ def radios(radio, rad):
           sub(rad, "ppmunit: 0", "ppmUnit: 0"))
 
 
+def describe_radio(radio, valid_radio):
+    """Radio settings for `describe`'s radio facts: a global function,
+    trainer mapping Option D style (Ele/Ail ADD 70 %, Rud/Thr OFF) and a
+    15 min inactivity alarm. Edits on the valid radio.yml (no checksum line)."""
+    r = sub(valid_radio, "inactivityTimer: 10", "inactivityTimer: 15")
+    for n, mode, w in (("0", "OFF", 100), ("1", "ADD", 70), ("2", "OFF", 100), ("3", "ADD", 70)):
+        a = "      %s:\r\n         srcChn: %s\r\n         mode: REPL\r\n         studWeight: 100\r\n" % (n, n)
+        r = sub(r, a, a.replace("mode: REPL", "mode: " + mode).replace("studWeight: 100", "studWeight: %d" % w))
+    r = sub(r, "switchConfig: \r\n", "customFn: \r\n   0:\r\n      swtch: \"ON\"\r\n      func: VOLUME\r\n"
+            "      def: \"P1,1\"\r\nswitchConfig: \r\n")
+    write(radio, "describe/RADIO-describe", "radio.yml", r)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
@@ -279,6 +292,8 @@ def main():
         models(radio, dump(backend_dir, radio, "model"))
         describe_models(radio, dump(backend_dir, radio, "model"))
         radios(radio, dump(backend_dir, radio, "radio"))
+        with open(os.path.join(HERE, radio, "valid", "RADIO", "radio.yml"), "rb") as f:
+            describe_radio(radio, f.read())
 
 
 if __name__ == "__main__":

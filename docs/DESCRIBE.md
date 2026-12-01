@@ -78,10 +78,15 @@ the meaning of a key bumps it.
 
 ### RADIO
 
-`file`, `kind: "radio"`, `semver`, `loaded`, `lint`, `stick_mode` (1–4),
+`file`, `kind: "radio"`, `semver`, `loaded`, `lint`, `board` (the backend's
+board, e.g. `tx16s`), `stick_mode` (1–4), `inactivity_timer_min` (0 = off),
 `switches` (all hardware switch slots: `name`, `type` = `none` `toggle`
 `2pos` `3pos`, as configured in radio.yml), `pots` (`index`, `name` as
 written in YAML, e.g. `P1`, `label` as shown, e.g. `S1`).
+Since v0.2.2: `global_functions[]` (same shape as a model's
+`special_functions[]`) and `trainer_mix[]` (one per instructor stick in
+EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`
+1-based, `mode` token `OFF` `ADD` `REPL`, `weight` %).
 
 ### MODEL
 

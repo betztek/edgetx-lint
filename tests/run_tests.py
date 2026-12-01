@@ -178,6 +178,17 @@ def describe_semantics(radio, tag, name, doc):
         if not cond:
             fail(f"{where}: {msg}")
 
+    if name == "radio-describe":
+        r = doc["radio"]
+        check(r["lint"]["errors"] == 0 and r["lint"]["warnings"] == 0, "radio-describe radio.yml not clean")
+        check(r["board"] == radio, f"board {r['board']!r} != {radio}")
+        check(r["inactivity_timer_min"] == 15, f"inactivity {r['inactivity_timer_min']}")
+        gf = r["global_functions"]
+        check(len(gf) == 1 and gf[0]["func"] == "VOLUME" and gf[0]["switch"]["kind"] == "on",
+              f"global functions wrong: {gf}")
+        tm = [(t["stick_text"], t["student_channel"], t["mode"], t["weight"]) for t in r["trainer_mix"]]
+        check(tm == [("Rud", 1, "OFF", 100), ("Ele", 2, "ADD", 70), ("Thr", 3, "OFF", 100),
+                     ("Ail", 4, "ADD", 70)], f"trainer mix wrong: {tm}")
     if name in ("rich", "model-default"):
         check(model["lint"]["errors"] == 0 and model["lint"]["warnings"] == 0,
               f"expected clean lint, got {sorted(lint_rules(model))}")
@@ -251,8 +262,14 @@ def describe_semantics(radio, tag, name, doc):
 
 def check_describe(radio, tag, exe, update):
     rad = f"tests/fixtures/{radio}/valid/RADIO/radio.yml"
-    for rel in describe_fixtures(radio):
+    runs = [(rel, rad) for rel in describe_fixtures(radio)]
+    # radio facts: a radio.yml with a global function and a changed trainer mapping
+    runs.append((f"tests/fixtures/{radio}/valid/model-default.yml",
+                 f"tests/fixtures/{radio}/describe/RADIO-describe/radio.yml"))
+    for rel, rad in runs:
         name = os.path.splitext(os.path.basename(rel))[0]
+        if "RADIO-describe" in rad:
+            name = "radio-describe"
         where = f"{radio} {tag} describe/{name}"
         rc, out, err = run([exe, "describe", rad, rel])
         try:
