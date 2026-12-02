@@ -15,7 +15,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
 | Ruleset on `main` | Set by the owner: PR required + `ci-ok` check |
 | Release `v0.1.1` | Published 2026-11-26: 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). Release run and Action smoke tests all green. |
-| CI | Matrix v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5 (about 4 min; sometimes about 15 min, when `apt-get` in `setup-deps.sh` stalls on the runner's Ubuntu mirror for 10+ min, seen 2026-12-01 on 3 of 5 runs); `action` job; `ci-ok` aggregates both |
+| CI | Matrix v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5 (about 4 min before 2026-12-02; about 15 min when `apt-get` stalled on the runner's Ubuntu mirror, 3 of 5 runs on 2026-12-01). Since PR #23: `setup-deps.sh` runs apt only for what's missing (nothing, on the runners; ninja from PyPI), and the backend build uses ccache (`scripts/ci-ccache.sh`, pinned static binary + SHA-256; `actions/cache` key `ccache-<edgetx>-<sha>`, about 110 MB per version). Locally a warm cache took the TX16S 2.12.5 backend from 85 s to 13 s (508/509 hits). To bump ccache, change `VER` and `SHA256` together; `action` job; `ci-ok` aggregates both |
 | rc-config CI | rc-config PR #13 enables it (see below). Merged. |
 | `describe` | PR #6 merged, **released in v0.2.0** (2026-11-27): `src/backend/describe.cpp`, schema `docs/DESCRIBE.md`, fixtures `tests/fixtures/*/describe/`, parity in `docs/ACCEPTANCE.md`. |
 | rc-config docs | rc-config PR #14 merged 2026-11-30: `build_docs.py`/`build_print.py` take model facts from `edgetx-lint describe` via rc-config `scripts/facts.py`; lint Action `@v0.2.0`. |

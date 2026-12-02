@@ -32,11 +32,24 @@ jobs:
       - name: Install build dependencies
         run: scripts/setup-deps.sh
 
+      - name: Install ccache
+        run: scripts/ci-ccache.sh
+
+      # One cache per EdgeTX version. Saved under this commit's key; restored
+      # from the newest one with the same prefix (main's are visible to PRs).
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.edgetx }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.edgetx }}-
+
       - name: Build backends
         run: |
           scripts/build.sh tx16s
           scripts/build.sh pocket
           dist/bin/edgetx-lint list
+          ccache --show-stats
 
       - name: Test
         run: python3 tests/run_tests.py --bin-dir dist/bin
