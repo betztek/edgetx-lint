@@ -15,7 +15,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
 | Ruleset on `main` | Set by the owner: PR required + `ci-ok` check |
 | Release `v0.1.1` | Published 2026-11-26: 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). Release run and Action smoke tests all green. |
-| CI | Matrix v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5 (about 15 min, the 2.10.x legs are the slow ones); `action` job; `ci-ok` aggregates both |
+| CI | Matrix v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5 (about 4 min; sometimes about 15 min, when `apt-get` in `setup-deps.sh` stalls on the runner's Ubuntu mirror for 10+ min, seen 2026-12-01 on 3 of 5 runs); `action` job; `ci-ok` aggregates both |
 | rc-config CI | rc-config PR #13 enables it (see below). Merged. |
 | `describe` | PR #6 merged, **released in v0.2.0** (2026-11-27): `src/backend/describe.cpp`, schema `docs/DESCRIBE.md`, fixtures `tests/fixtures/*/describe/`, parity in `docs/ACCEPTANCE.md`. |
 | rc-config docs | rc-config PR #14 merged 2026-11-30: `build_docs.py`/`build_print.py` take model facts from `edgetx-lint describe` via rc-config `scripts/facts.py`; lint Action `@v0.2.0`. |
@@ -32,7 +32,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    (`gh api -X POST repos/betztek/edgetx-lint/actions/workflows/release.yml/dispatches
    -f ref=main -f 'inputs[tag]=vX.Y.Z'`; the GitHub MCP tools were retired
    2026-12-01). It builds every backend, creates the tag, publishes the
-   tarball and smoke-tests the published Action (about 12 min for v0.3.2).
+   tarball and smoke-tests the published Action (about 12 min for v0.3.2, including an apt stall).
 3. **rc-config lint:** done in rc-config PR #13 (uses `@v0.1.1`). rc-config
    is private on a free plan, so GitHub won't enforce a ruleset there.
    Instead, rc-config's `CLAUDE.md` → Git makes "`ci-ok` green on the
