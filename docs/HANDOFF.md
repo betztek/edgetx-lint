@@ -74,7 +74,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | After step 6: helis | rc-config README step 9 |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
 
-## describe: telemetry sensors and pots (v0.3.2, 2026-12-01)
+## describe: telemetry sensors and pots (v0.3.2, released 2026-12-01)
 
 - **Why:** rc-config documents each plane's sensors and checks them with a
   logged bench run (rc-config `docs/TELEMETRY-BENCH.md`,
@@ -99,7 +99,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
   `IS_POT_AVAILABLE`) and `type`, for rc-config's controls sheets
   (`scripts/controls_sheet.py`: radio photo with a line from each control to
   what it does). Every describe golden changed by these two fields only.
-- **After merging:** release v0.3.2 (Release workflow), then in rc-config bump
+- **Released** 2026-12-01 (PR #21, tag on `531b44a`); rc-config bumped in rc-config PR #22. Was: release v0.3.2 (Release workflow), then in rc-config bump
   the Action and `install.sh` pins to v0.3.2 and regenerate `docs/` and
   `docs/print/` in the same PR (model pages gain the sensor table; print gains
   `controls.html`/`.pdf`). With v0.3.1, rc-config's new code falls back and
