@@ -37,9 +37,17 @@ jobs:
           git submodule update --init --depth 1 third_party/edgetx
           scripts/checkout-edgetx.sh ${{ matrix.edgetx }}
       - run: scripts/setup-deps.sh
+      - run: scripts/ci-ccache.sh
+      # same cache as ci.yml (release runs on main, so it sees main's caches)
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.edgetx }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.edgetx }}-
       - run: |
           scripts/build.sh tx16s
           scripts/build.sh pocket
+          ccache --show-stats
           python3 tests/run_tests.py --bin-dir dist/bin
       - uses: actions/upload-artifact@v4
         with:
