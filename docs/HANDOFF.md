@@ -1,20 +1,21 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-01 (after v0.3.0).
+2026-12-02 (after v0.3.2).
 
 ## State
 
 | Item | State |
 |---|---|
-| `main` | `46897e7` (PR #19, `actions/checkout` v7). Latest release **v0.3.1** (`96474d5`): check, describe (incl. screens), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). |
+| `main` | `ceb155f` (PR #22). Latest release **v0.3.2** (`531b44a`, PR #21): check, describe (incl. screens, telemetry sensor details, fitted pots), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). rc-config on v0.3.2 since rc-config PR #22. |
+| v0.3.2 | Released 2026-12-01 (PR #21): `telemetry_sensors[]` details + `discovered_as[]` (EdgeTX's own id decode, Spektrum/FrSky only), radio `pots[]` `available`/`type`. See "describe: telemetry sensors and pots". |
 | v0.3.1 | Released 2026-12-01 (PR #17): `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
 | Open PRs | Dependabot only. **#11** (`third_party/edgetx` submodule bump; #2 before it, now closed): **don't merge**, the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. **#13/#14** (`upload-artifact` v7, `download-artifact` v8: Node 24): fine to take, best just before a release; they only touch `ci.yml`/`release.yml`. Checkout was done in PR #19 (Dependabot #12 closed itself). |
 | Release `v0.1.0` | Published: `edgetx-lint-linux-x64.tar.gz` + `.sha256`, 8 backends (tx16s, pocket × v2.10.6, v2.10.7, v2.11.8, v2.12.5). **Its Action is broken** (see PR #4). The tarball and `scripts/install.sh v0.1.0` work. |
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
 | Ruleset on `main` | Set by the owner: PR required + `ci-ok` check |
 | Release `v0.1.1` | Published 2026-11-26: 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). Release run and Action smoke tests all green. |
-| CI | Matrix v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5 (about 4 min); `action` job; `ci-ok` aggregates both |
+| CI | Matrix v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5 (about 15 min, the 2.10.x legs are the slow ones); `action` job; `ci-ok` aggregates both |
 | rc-config CI | rc-config PR #13 enables it (see below). Merged. |
 | `describe` | PR #6 merged, **released in v0.2.0** (2026-11-27): `src/backend/describe.cpp`, schema `docs/DESCRIBE.md`, fixtures `tests/fixtures/*/describe/`, parity in `docs/ACCEPTANCE.md`. |
 | rc-config docs | rc-config PR #14 merged 2026-11-30: `build_docs.py`/`build_print.py` take model facts from `edgetx-lint describe` via rc-config `scripts/facts.py`; lint Action `@v0.2.0`. |
@@ -31,7 +32,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    (`gh api -X POST repos/betztek/edgetx-lint/actions/workflows/release.yml/dispatches
    -f ref=main -f 'inputs[tag]=vX.Y.Z'`; the GitHub MCP tools were retired
    2026-12-01). It builds every backend, creates the tag, publishes the
-   tarball and smoke-tests the published Action (about 4 min).
+   tarball and smoke-tests the published Action (about 12 min for v0.3.2).
 3. **rc-config lint:** done in rc-config PR #13 (uses `@v0.1.1`). rc-config
    is private on a free plan, so GitHub won't enforce a ruleset there.
    Instead, rc-config's `CLAUDE.md` → Git makes "`ci-ok` green on the
@@ -59,7 +60,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    `simulate` leg on the real files (`scripts/simulate.sh <radio> v2.12.5`)
    per model as its step-7 PR merges, and drop `rehearsal` once all have.
 
-## Outstanding work (all repos, 2026-12-01)
+## Outstanding work (all repos, 2026-12-02)
 
 | Who | What | Where |
 |---|---|---|
@@ -69,6 +70,9 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Owner | Feedback on the print docs | rc-config README step 10 |
 | Owner | At the next bench session: flip to screen 2 on the Carbon Cub (model16) and Timber X (model13); are the battery widgets blank? | rc-config README item 12 |
 | Owner | Optional: delete the stale `v0.1.0` tag/release | step 4 above |
+| Owner | Next bench session: telemetry log runs for Cub, Timber X, Night Vapor (also answers item 11); photos of both radios (front + top) | rc-config README items 13b, 14; rc-config `docs/TELEMETRY-BENCH.md` |
+| Claude | With the logs: `scripts/telemetry_log.py ... --write` per plane, rebuild docs + print | rc-config README item 13 |
+| Claude | With the photos: `controls_sheet.py add-photo`, place anchors with `grid`, check the render | rc-config README item 14 |
 | Claude | Import the re-saved zips; confirm the 2.12.5 previews go green **and the `rehearsal` job stays green** (the re-saved model16 changes the stand-ins `rebuild.py` starts from) | rc-config CLAUDE.md "Importing a zip" |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
