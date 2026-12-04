@@ -1,13 +1,14 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-02 (after v0.3.2).
+2026-12-04 (v0.3.3: describe trims).
 
 ## State
 
 | Item | State |
 |---|---|
 | `main` | `ceb155f` (PR #22). Latest release **v0.3.2** (`531b44a`, PR #21): check, describe (incl. screens, telemetry sensor details, fitted pots), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). rc-config on v0.3.2 since rc-config PR #22. |
+| v0.3.3 | PR open 2026-12-04: describe `trims[]` (what each trim moves, measured on EdgeTX's mixer per flight mode), `trim_settings`, `trim_test`, `inputs[].trim`, `flight_modes[].trims`. See "describe: trims". Release after the owner approves; then rc-config README step 15. |
 | v0.3.2 | Released 2026-12-01 (PR #21): `telemetry_sensors[]` details + `discovered_as[]` (EdgeTX's own id decode, Spektrum/FrSky only), radio `pots[]` `available`/`type`. See "describe: telemetry sensors and pots". |
 | v0.3.1 | Released 2026-12-01 (PR #17): `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
 | Open PRs | Dependabot only. **#11** (`third_party/edgetx` submodule bump; #2 before it, now closed): **don't merge**, the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. **#13/#14** (`upload-artifact` v7, `download-artifact` v8: Node 24): fine to take, best just before a release; they only touch `ci.yml`/`release.yml`. Checkout was done in PR #19 (Dependabot #12 closed itself). |
@@ -77,6 +78,51 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
+
+## describe: trims (v0.3.3, 2026-12-04)
+
+- **Why:** rc-config README step 15: a line on each controls sheet saying
+  how each trim acts on the model, with a warning when a trim does nothing.
+  A trim can be cut in many places (input `trimSource`, a mix line without
+  "include trim", a flight mode with the trim off or used as a 3-position
+  switch, a curve or limit, a mix gated by a switch), so it is measured on
+  EdgeTX's mixer instead of inferred from settings.
+- **How (`trimFacts()` in describe.cpp):** EdgeTX's own trims-to-subtrims
+  routine (`moveTrimsToOffsets()`) compares `evalFlightModeMixes()` +
+  `applyLimits()` with and without trims; we do the same with a trim moved
+  ±64 units via `setTrimValue()` (what `checkTrims()` calls), in the
+  steady-state mixer mode `e_perout_mode_inactive_flight_mode` (no delays;
+  `s_mixer_first_run_done = false` so slow-downs settle at once). Special
+  functions don't run (`safetyCh[]` set to undefined, as `evalMixes()` does
+  without functions: a zero-initialised `safetyCh` overrides every channel
+  to 0, the first bug hit).
+- **States:** a trim's effect depends on switches (rc-config's throttle trim
+  reaches CH3 only while L1 = armed, because CH3 is `MAX -100` then
+  `Thr REPL` while L1). So every position of each physical switch that gates
+  an input line, mix line or flight mode is enumerated, and each logical
+  switch used there is on/off by substituting ON / !ON in a scratch copy of
+  those lines (`LogicalSwitchContext` is private to switches.cpp, and
+  evaluating LS can't reach sticky/edge states statically). FM = EdgeTX's
+  `getFlightMode()` in each state. Cap 4096 combinations, then reference
+  state only (`trim_test.limited`). Per channel: `conditional`,
+  `depends_on`, and `when` (positions) if one variable decides it.
+- **rc-config results (2.10.6 and 2.12.5 alike):** all four stick trims act
+  on their channel; throttle trim on CH3 only with L1 on (Cub, Timber X,
+  Night Vapor; Joystick always); T5/T6 nothing. Trim down on the throttle
+  shows 0 at idle (clamped at the −100 % limit), which is correct.
+- **Fixture:** `describe/trims.yml` (trim off on an input, an input using
+  another trim, a mix line without trim, L1-gated throttle, idle-only +
+  extended + coarse, FM1 3-pos trim, FM2 `add` mode, an FM without switch);
+  semantics in `run_tests.py` (also the default model: trims 1–4 move
+  CH1–CH4). Every describe golden changed by the new keys only.
+- **Not covered:** trims used as GVar adjust (dead code in EdgeTX:
+  `trimGvar[]` is never set), multipos switches and function switches as
+  gating variables (kept at power-on state), what LS conditions make
+  possible (independent on/off).
+- **EdgeTX quirk seen:** `applyExpos()` doesn't reset `virtualInputsTrims[]`
+  for an input whose lines are all switched off, so the mix still gets the
+  trim of the input's last active line. The measurement inherits that (it
+  is what the radio does once the line has been active).
 
 ## describe: telemetry sensors and pots (v0.3.2, released 2026-12-01)
 

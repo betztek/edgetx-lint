@@ -480,6 +480,89 @@ def telemetry_model(radio, model):
     write(radio, "describe", "telemetry.yml", m)
 
 
+def trims_model(radio, model):
+    """describe/trims.yml: what each trim acts on. Starts from the default
+    model (CH1..CH4 = I0..I3 = Rud, Ele, Thr, Ail) and:
+    - input 1 (Rud): trim off; input 4 (Ail): uses the Rud trim, so the Rud
+      trim moves CH4 and the Ail trim moves nothing;
+    - mix CH2 (Ele): trim not included, so the Ele trim moves nothing in FM0;
+    - CH3: MAX -100, then Thr REPL while L1 (the throttle trim acts only
+      with L1 on); throttle trim idle-only, extended trims, coarse step;
+    - FM1 (SB down): Rud trim used as a 3-position switch, Thr trim its own
+      (value 10); FM2 (SC down): Ele trim = FM0's plus its own (value 5);
+      FM3: a name and no switch (never active).
+    Blocks in 2.10.6's writer format (round-trip identical)."""
+    a = model.index(b'name: "MODEL')
+    m = sub(model, model[a:model.index(b'"', a + 7) + 1].decode(), 'name: "Trims"')
+    m = sub(m, "thrTrim: 0", "thrTrim: 1")
+    m = sub(m, "trimInc: 0", "trimInc: 2")
+    m = sub(m, "extendedTrims: 0", "extendedTrims: 1")
+    m = in_section(m, "mixData:", "carryTrim: 0", "carryTrim: 1", 1)
+    ch3 = " -\r\n   weight: 100\r\n   destCh: 2\r\n"
+    cut = crlf(
+        " -\n"
+        "   weight: -100\n"
+        "   destCh: 2\n"
+        "   srcRaw: MAX\n"
+        "   carryTrim: 0\n"
+        "   mixWarn: 0\n"
+        "   mltpx: ADD\n"
+        "   speedPrec: 0\n"
+        "   offset: 0\n"
+        '   swtch: "NONE"\n'
+        "   flightModes: 000000000\n"
+        "   delayUp: 0\n"
+        "   delayDown: 0\n"
+        "   speedUp: 0\n"
+        "   speedDown: 0\n"
+        '   name: "Cut"\n')
+    m = sub(m, ch3, cut + ch3)
+    i = m.find(ch3.encode())
+    tail = m[i:]
+    tail = sub(tail, "   mltpx: ADD", "   mltpx: REPL")
+    tail = sub(tail, '   swtch: "NONE"', '   swtch: "L1"')
+    m = m[:i] + tail
+    m = in_section(m, "expoData:", "trimSource: 0", "trimSource: 1", 0)
+    m = in_section(m, "expoData:", "trimSource: 0", "trimSource: -1", 2)
+    m = sub(m, "thrTraceSrc: Thr", crlf(
+        "logicalSw: \n"
+        "   0:\n"
+        "      func: FUNC_VPOS\n"
+        '      def: "I2,50"\n'
+        '      andsw: "NONE"\n'
+        "      delay: 0\n"
+        "      duration: 0\n"
+        "flightModeData: \n"
+        "   1:\n"
+        "      trim: \n"
+        "         0:\n"
+        "            value: 0\n"
+        "            mode: 18\n"
+        "         2:\n"
+        "            value: 10\n"
+        "            mode: 2\n"
+        '      name: "Slow"\n'
+        '      swtch: "SB2"\n'
+        "      fadeIn: 0\n"
+        "      fadeOut: 0\n"
+        "   2:\n"
+        "      trim: \n"
+        "         1:\n"
+        "            value: 5\n"
+        "            mode: 1\n"
+        '      name: "Fast"\n'
+        '      swtch: "SC2"\n'
+        "      fadeIn: 0\n"
+        "      fadeOut: 0\n"
+        "   3:\n"
+        '      name: "Spare"\n'
+        '      swtch: "NONE"\n'
+        "      fadeIn: 0\n"
+        "      fadeOut: 0\n"
+        "thrTraceSrc: Thr"))
+    write(radio, "describe", "trims.yml", m)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
@@ -490,6 +573,7 @@ def main():
         simulate_models(radio, dump(backend_dir, radio, "model"))
         screens_model(radio, dump(backend_dir, radio, "model"))
         telemetry_model(radio, dump(backend_dir, radio, "model"))
+        trims_model(radio, dump(backend_dir, radio, "model"))
         radios(radio, dump(backend_dir, radio, "radio"))
         with open(os.path.join(HERE, radio, "valid", "RADIO", "radio.yml"), "rb") as f:
             describe_radio(radio, f.read())

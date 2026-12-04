@@ -132,7 +132,29 @@
             "text": ""
           },
           "fade_in_s": 0,
-          "fade_out_s": 0
+          "fade_out_s": 0,
+          "trims": [
+            {
+              "trim": 1,
+              "mode": "own",
+              "value": 0
+            },
+            {
+              "trim": 2,
+              "mode": "own",
+              "value": 0
+            },
+            {
+              "trim": 3,
+              "mode": "own",
+              "value": 0
+            },
+            {
+              "trim": 4,
+              "mode": "own",
+              "value": 0
+            }
+          ]
         }
       ],
       "inputs": [],
@@ -308,6 +330,132 @@
             "text": ""
           },
           "mixed": true
+        }
+      ],
+      "trim_settings": {
+        "step": {
+          "raw": "0",
+          "name": "fine",
+          "units": 2
+        },
+        "extended": false,
+        "range": 128,
+        "throttle_trim": {
+          "trim": 3,
+          "text": "Thr",
+          "idle_only": false,
+          "throttle_reversed": false
+        }
+      },
+      "trim_test": {
+        "move_units": 64,
+        "variables": [],
+        "combinations": 1,
+        "limited": false
+      },
+      "trims": [
+        {
+          "index": 1,
+          "source": {
+            "raw": "T1",
+            "kind": "trim",
+            "text": "Rud"
+          },
+          "stick": "Rud",
+          "throttle": false,
+          "flight_modes": [
+            {
+              "fm": 0,
+              "mode": "own",
+              "value": 0,
+              "reachable": true,
+              "adjustable": true,
+              "channels": [
+                {
+                  "channel": 1,
+                  "name": "",
+                  "up_pct": 12.5,
+                  "down_pct": -12.5,
+                  "conditional": false,
+                  "depends_on": [],
+                  "when": []
+                },
+                {
+                  "channel": 2,
+                  "name": "",
+                  "up_pct": 12.5,
+                  "down_pct": -12.5,
+                  "conditional": false,
+                  "depends_on": [],
+                  "when": []
+                }
+              ]
+            }
+          ],
+          "acts": true
+        },
+        {
+          "index": 2,
+          "source": {
+            "raw": "T2",
+            "kind": "trim",
+            "text": "Ele"
+          },
+          "stick": "Ele",
+          "throttle": false,
+          "flight_modes": [
+            {
+              "fm": 0,
+              "mode": "own",
+              "value": 0,
+              "reachable": true,
+              "adjustable": true,
+              "channels": []
+            }
+          ],
+          "acts": false
+        },
+        {
+          "index": 3,
+          "source": {
+            "raw": "T3",
+            "kind": "trim",
+            "text": "Thr"
+          },
+          "stick": "Thr",
+          "throttle": true,
+          "flight_modes": [
+            {
+              "fm": 0,
+              "mode": "own",
+              "value": 0,
+              "reachable": true,
+              "adjustable": true,
+              "channels": []
+            }
+          ],
+          "acts": false
+        },
+        {
+          "index": 4,
+          "source": {
+            "raw": "T4",
+            "kind": "trim",
+            "text": "Ail"
+          },
+          "stick": "Ail",
+          "throttle": false,
+          "flight_modes": [
+            {
+              "fm": 0,
+              "mode": "own",
+              "value": 0,
+              "reachable": true,
+              "adjustable": true,
+              "channels": []
+            }
+          ],
+          "acts": false
         }
       ],
       "logical_switches": [],

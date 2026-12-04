@@ -204,6 +204,17 @@ def describe_semantics(radio, tag, name, doc):
         check(model["lint"]["errors"] == 0 and model["lint"]["warnings"] == 0,
               f"expected clean lint, got {sorted(lint_rules(model))}")
         check(doc["radio"] and doc["radio"]["lint"]["errors"] == 0, "radio.yml not clean")
+    if name in ("model-default", "radio-describe"):
+        # default model: CH1..CH4 = I0..I3 = Rud, Ele, Thr, Ail, each with its own
+        # trim. The throttle is at idle: trim down can't go below the -100 % limit.
+        got = {t["index"]: [(c["channel"], c["up_pct"] > 0, c["down_pct"] < 0, c["conditional"])
+                            for f in t["flight_modes"] for c in f["channels"]]
+               for t in model["trims"]}
+        want = {i: [(i, True, i != 3, False)] for i in range(1, 5)}
+        want.update({i: [] for i in got if i > 4})
+        check(got == want, f"default trims {got}")
+        check(model["trim_test"]["variables"] == [] and model["trim_test"]["combinations"] == 1,
+              f"trim_test {model['trim_test']}")
     if name == "expo-gvar-weight":
         w = model["inputs"][0]["weight"]
         check(w.get("gvar") == 3 and not w.get("negated"), f"input weight not GV3: {w}")
@@ -290,6 +301,44 @@ def describe_semantics(radio, tag, name, doc):
               "log columns")
         check(c["type"] == "calculated" and c["formula"] == "cell" and "discovered_as" not in c
               and c["sources"] == [{"index": 2, "label": "Pack", "exists": True}], f"calculated {c}")
+    elif name == "trims":
+        check(model["lint"]["errors"] == 0 and model["lint"]["warnings"] == 0,
+              f"expected clean lint, got {sorted(lint_rules(model))}")
+        ts = model["trim_settings"]
+        check(ts["step"]["name"] == "coarse" and ts["step"]["units"] == 8 and ts["extended"]
+              and ts["range"] == 512 and ts["throttle_trim"]["trim"] == 3
+              and ts["throttle_trim"]["idle_only"], f"trim settings {ts}")
+        tt = model["trim_test"]
+        check(tt["variables"] == ["SB", "SC", "L1"] and tt["combinations"] == 18
+              and not tt["limited"], f"trim_test {tt}")
+        check([i["trim"]["kind"] for i in model["inputs"]] == ["off", "own", "own", "trim"]
+              and model["inputs"][3]["trim"]["trim"] == 1, "input trim sources")
+        tr = {t["index"]: t for t in model["trims"]}
+        check(len(tr) >= 4 and all(not t["acts"] for i, t in tr.items() if i not in (1, 3)),
+              "only the Rud and Thr trims should act")
+        fms = {f["fm"]: f for f in tr[1]["flight_modes"]}
+        check(sorted(fms) == [0, 1, 2] and all(f["reachable"] for f in fms.values()),
+              f"flight modes measured {sorted(fms)}")
+        # Rud trim: cut on input 1, moves CH4 through input 4; a 3-pos switch in FM1
+        check([c["channel"] for c in fms[0]["channels"]] == [4]
+              and [c["channel"] for c in fms[2]["channels"]] == [4], "Rud trim channels")
+        check(fms[1]["mode"] == "3pos" and not fms[1]["adjustable"] and not fms[1]["channels"],
+              f"Rud trim FM1 {fms[1]}")
+        # Ele trim: FM2 adds its own value to FM0's
+        e2 = [f for f in tr[2]["flight_modes"] if f["fm"] == 2][0]
+        check(e2["mode"] == "add" and e2["from_fm"] == 0 and e2["value"] == 5, f"Ele FM2 {e2}")
+        # Thr trim: CH3 only while L1 is on, in every flight mode
+        for f in tr[3]["flight_modes"]:
+            c = f["channels"]
+            check(len(c) == 1 and c[0]["channel"] == 3 and c[0]["conditional"]
+                  and c[0]["depends_on"] == ["L1"]
+                  and [w["raw"] for w in c[0]["when"]] == ["L1"]
+                  and c[0]["up_pct"] == 12.5 and c[0]["down_pct"] == -12.5,
+                  f"Thr trim FM{f['fm']} {c}")
+        check(tr[3]["throttle"] and not tr[1]["throttle"], "throttle flag")
+        f1 = [f for f in model["flight_modes"] if f["index"] == 1][0]
+        check([(x["mode"], x["value"]) for x in f1["trims"][:3]] == [("3pos", 0), ("fm", 0), ("own", 10)],
+              f"FM1 trims {f1['trims']}")
     elif name == "rich":
         check(model["name"] == "Rich", f"name {model['name']!r}")
         t = model["timers"]
