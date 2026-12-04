@@ -3,6 +3,14 @@
 **Start here:** `docs/HANDOFF.md` has the current state, the next steps, the
 rc-config CI plan and cloud-session gotchas.
 
+**Then list the open PRs** in both repos: `gh api
+'repos/betztek/edgetx-lint/pulls?state=open' --jq '.[]|[.number,.title]|@tsv'`
+(same for `betztek/rc-config`). HANDOFF can't track a PR that only updates
+HANDOFF, so a PR waiting for the owner's approval may show up only there.
+Tell the owner about any PR that isn't Dependabot's or already explained in
+HANDOFF, with its CI state, before starting other work. Never merge one
+without the owner's ask.
+
 CLI + GitHub Action that validates EdgeTX model/radio YAML **with EdgeTX's own
 parser, loader and writer**, and reports settings the radio would silently
 ignore or misread.
