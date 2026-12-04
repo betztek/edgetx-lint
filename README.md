@@ -34,7 +34,9 @@ edgetx-lint list        # installed radio / EdgeTX backends
 outputs, switches, modules, ... with the radio's own names), for
 documentation generators, including screen layouts, widgets and telemetry
 screens with the sensor each one reads (v0.3.1), and each telemetry sensor's
-id, unit, log column and what EdgeTX's own discovery calls that id (v0.3.2).
+id, unit, log column and what EdgeTX's own discovery calls that id (v0.3.2),
+and which channels each trim moves, measured on EdgeTX's own mixer per flight
+mode, with the trim settings behind it (v0.3.3).
 Schema and lint-gate rules:
 `docs/DESCRIBE.md`.
 

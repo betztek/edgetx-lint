@@ -100,8 +100,8 @@ EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`
 | `modules[]` | Every module slot: `index`, `slot` (`internal` `external`), `type` (writer token, e.g. `TYPE_MULTIMODULE`), `enabled`. If enabled: `protocol` (`raw` e.g. `"6,1"`, `protocol`/`subtype` numbers for multi, `text`), `channels` (`start` and `count`, 1-based start, `text` `CH1-CH8`), `failsafe` (token). |
 | `trainer_mode` | Token, e.g. `OFF`, `MASTER_MULTI`. |
 | `timers[]` | Only timers whose mode isn't `OFF`: `index` (1-based), `name`, `mode`, `switch` (`SWITCH`), `start_s`, `countdown_beep`, `minute_beep`, `persistent`. |
-| `flight_modes[]` | FM0 and every FM with a name or switch: `index` (0-based), `name`, `switch` (empty for FM0), `fade_in_s`, `fade_out_s`. |
-| `inputs[]` | Expo lines in radio order: `line`, `input` (1-based), `input_name`, `name` (line name), `source`, `weight`, `offset` (`VALUE`, %), `curve` (`CURVE`), `switch`, `flight_modes` (`FMMASK`), `side` (`both` `positive` `negative`). |
+| `flight_modes[]` | FM0 and every FM with a name or switch: `index` (0-based), `name`, `switch` (empty for FM0), `fade_in_s`, `fade_out_s`; since v0.3.3 `trims[]` (`FMTRIM`, one per trim). |
+| `inputs[]` | Expo lines in radio order: `line`, `input` (1-based), `input_name`, `name` (line name), `source`, `weight`, `offset` (`VALUE`, %), `curve` (`CURVE`), `switch`, `flight_modes` (`FMMASK`), `side` (`both` `positive` `negative`); since v0.3.3 `trim`: `raw` (writer token of `trimSource`), `kind` (`own`: the source stick's own trim, none for a non-stick source; `off`; `trim`: a chosen trim), `trim` (1-based trim the line really gets, `null` for none), `text`. |
 | `mixes[]` | Mix lines in radio order: `line`, `channel` (1-based), `channel_name`, `name`, `source`, `weight`, `offset`, `curve`, `op` (`ADD` `MUL` `REPL`), `switch`, `flight_modes`, `include_trim`, `slow_up_s`, `slow_down_s`, `delay_up_s`, `delay_down_s`, `warning`. |
 | `outputs[]` | Channels that are mixed or have non-default limits (a name alone doesn't count): `channel`, `name`, `min`, `max`, `subtrim` (`VALUE`, % of travel), `ppm_center_us`, `symmetrical`, `reversed`, `curve` (`value` index, `text`), `mixed`. |
 | `logical_switches[]` | Used ones: `index` (1-based), `func`, `def` (writer tokens), `v1`/`v2` decoded by family (switches for AND/OR/XOR/sticky, sources for comparisons, source + raw number for a/x tests, none for timers), `and_switch`, `delay_s`, `duration_s`. |
@@ -113,7 +113,12 @@ EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`
 | `telemetry_screens[]` | 128×64 radios, since v0.3.1: `screen` (1-based), `type` (`VALUES` `BARS` `SCRIPT` `NONE`), `lines[]` (`line`, `sources[]` = `column` + `source`), `bars[]` (`bar`, `source`, `min_raw`, `max_raw`), `script` (file name or null). |
 | `telemetry_sensors[]` | Every used slot: `index` (1-based slot), `label`; since v0.3.2 also `type` (`custom` `calculated`), `unit` (`raw` number, `text` = EdgeTX's unit name, `-` for none), `prec`, `logs`, `persistent`, `filter`, `auto_offset`, `only_positive`, `log_column` (the CSV header EdgeTX's SD log gives it, as `logs.cpp` builds it: label plus `(unit)`; `null` with logging off). `custom`: `id`, `id_hex`, `sub_id`, `instance`, `ratio`, `offset`, `discovered_as[]`. `calculated`: `formula` (`add` `average` `min` `max` `multiply` `totalize` `cell` `consumption` `dist`), `sources[]` (`index`, `label`, `exists`, `negated` if subtracted), `cell_index` for `cell`. |
 | `discovered_as[]` | Since v0.3.2. One entry per telemetry protocol the model's enabled modules speak (Multi DSM → `spektrum`, Multi FrSky D8 → `frsky_d`, Multi FrSky X/X2/R9 → `frsky_sport`, CRSF module → `crossfire`, Ghost → `ghost`): `protocol`, and, where decoded, what EdgeTX's own discovery (`<protocol>SetDefault()`) creates for this id/sub-id/instance: `label`, `known` (false = EdgeTX's table doesn't know the id, so it names the sensor after its hex id), `unit`, `prec`. Shows renamed sensors (label differs) and ids an EdgeTX version stopped decoding. Decoded for `spektrum`, `frsky_sport` and `frsky_d` only: EdgeTX's Crossfire and Ghost lookups index their tables unchecked and are only safe with ids their own decoder produced. Units follow the radio's imperial setting only when radio.yml is given. |
+| `trim_settings` | Since v0.3.3. `step` (`raw` `trimInc` token, `name` = `exponential` `extra_fine` `fine` `medium` `coarse`, `units` per click = 1, 2, 4, 8, `null` for exponential), `extended` (extended trims), `range` (±128, or ±512 extended, trim units), `throttle_trim` (`trim` 1-based, `text`, `idle_only`, `throttle_reversed`). |
+| `trim_test` | Since v0.3.3. How `trims[]` was measured: `move_units` (64), `variables` (switch and logical-switch names whose states were enumerated), `combinations`, `limited` (true: more than 4096 combinations, only the reference state was measured). |
+| `trims[]` | Since v0.3.3. One per trim of the board (TX16S 6, Pocket 4), see "Trims" below: `index` (1-based), `source` (`SOURCE`, kind `trim`), `stick` (`Rud` `Ele` `Thr` `Ail` for trims 1–4, `null` for T5/T6), `throttle` (it is the throttle trim), `acts` (moves a channel in at least one reachable flight mode), `flight_modes[]`: FM0 and every FM with a switch: `fm`, `mode`/`from_fm`/`value` (as `FMTRIM`), `reachable` (selected in at least one measured state), `adjustable` (false: trim off or a 3-position switch in this FM, so moving it changes nothing), `channels[]`: `channel` (1-based), `name`, `up_pct` / `down_pct` (largest output change, % of travel, for a trim move up / down), `conditional` (moves only in some of the measured states that select this FM), `depends_on` (variables that decide it), `when` (`SWITCH` positions where it moves; only when exactly one variable decides it). |
 | `throttle_warning_disabled`, `rssi_alarms` (`disabled`, `warning`, `critical`), `extended_limits`, `helicopter` | As loaded. |
+
+`FMTRIM` = `trim` (1-based), `mode` (`own`; `fm`: uses FM `from_fm`'s trim; `add`: FM `from_fm`'s trim plus its own `value`; `off`: disabled in this FM; `3pos`: the trim keys act as a 3-position switch, not as a trim), `from_fm`, `value` (stored trim value in trim units, ±128 or ±512 extended; 1 unit ≈ 0.2 % of stick travel on the input). FM0 always uses its own trims (EdgeTX's `getTrimValue()`).
 
 `ZONE` = `zone` (1-based slot of the layout or top bar), `widget` (name as stored; EdgeTX
 stores at most 12 characters, e.g. `"BattCheck (A"` for the Lua widget
@@ -123,6 +128,43 @@ the widget's own option order), `type` (`Source` `Signed` `Unsigned` `Bool`
 (`SOURCE`). Screens are read from EdgeTX's writer output of the loaded model,
 because their in-memory layout changes between versions; source tokens are
 decoded by EdgeTX's own reader.
+
+## Trims (since v0.3.3)
+
+`trims[]` says what each trim really moves, measured on EdgeTX's own mixer
+instead of inferred from the settings, so every way a trim can be cut shows
+up the same way: an input line with trim `off` or using another trim, a mix
+line without "include trim", a curve or limit that flattens it, a flight mode
+where the trim is off or a 3-position switch, a mix line gated by a switch.
+
+- **Move:** the trim is moved by 64 trim units up and down from its loaded
+  value (clamped to its range) with EdgeTX's `setTrimValue()` on the active
+  flight mode, as the trim keys do (`checkTrims()`). 64 units is 12.5 % of
+  stick travel on the input with normal trims; an idle-only throttle trim
+  at idle moves the same. A channel "moves" if its output changes by at
+  least one output unit (0.1 %).
+- **Evaluate:** `evalFlightModeMixes()` then `applyLimits()`, as EdgeTX's
+  own `moveTrimsToOffsets()` (trims to subtrims) compares outputs, in the
+  mixer's steady-state mode (`e_perout_mode_inactive_flight_mode`, used for
+  fading flight modes): no mix delays, slow-downs settle at once. Special
+  functions (channel overrides, throttle cut by override, trainer) are not
+  run.
+- **States:** sticks centred, throttle at idle, pots centred. Every position
+  of each physical switch that gates an input line, a mix line or a flight
+  mode, times on/off for each logical switch used there (`trim_test`). The
+  flight mode is what EdgeTX's `getFlightMode()` picks in each state, so a
+  flight mode is measured only in states that select it. Logical switches
+  are not evaluated: a line's `L1` is replaced by ON / !ON in a scratch copy,
+  so impossible combinations (L1 on while its own condition can't be) are
+  measured too. Other switches stay up; other conditions (ON, trims as
+  switches, telemetry, multipos) are as at power-on. Above 4096 combinations
+  only the reference state is measured (`limited`).
+- The model in memory is restored afterwards; the other facts don't depend
+  on the order.
+
+Typical reading: `acts: false` for a stick trim = the trim does nothing on
+this model; `conditional` with `when: [L1]` = the throttle trim reaches the
+motor only while armed.
 
 ## Not (yet) covered
 

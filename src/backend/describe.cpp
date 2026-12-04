@@ -18,6 +18,7 @@
 #include "describe.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -35,6 +36,7 @@
 #include "hal/adc_driver.h"
 #include "switches.h"
 #include "analogs.h"
+#include "curves.h"
 #if __has_include("telemetry/spektrum.h")
 #include "telemetry/spektrum.h"  // spektrumSetDefault
 #endif
@@ -47,6 +49,11 @@
 #define ETX_REGISTERED_WIDGETS() getRegisteredWidgets()
 #endif
 #endif
+
+// simu drivers (targets/simu), as in simulate.cpp
+void simuSetSwitch(uint8_t swtch, int8_t state);
+extern void anaResetFiltered();
+extern void anaSetFiltered(uint8_t chan, uint16_t val);
 
 // ---------------------------------------------------------------- JSON
 
@@ -582,6 +589,413 @@ J timers()
   return arr;
 }
 
+// ---------------------------------------------------------------- trims
+//
+// What each trim does, measured on EdgeTX's own mixer. For every state of
+// the switches that gate input lines, mix lines and flight modes, each trim
+// is moved the way checkTrims() moves it (setTrimValue() on the active flight
+// mode, clamped to the trim range) and the channel outputs are compared, the
+// way EdgeTX's own moveTrimsToOffsets() compares them: evalFlightModeMixes()
+// then applyLimits(). The mixer runs in its steady-state mode
+// (e_perout_mode_inactive_flight_mode, as for fading flight modes): no mix
+// delays, slow-downs settle at once. Special functions (channel overrides,
+// trainer) are not run.
+//
+// States: every position of each physical switch that gates an input line, a
+// mix line or a flight mode; each logical switch used there is on or off
+// (substituted by ON / !ON in a scratch copy of those lines: logical switches
+// are not evaluated, so their own conditions are not taken into account).
+// Sticks centred, throttle at idle, pots centred, other switches up.
+
+const int kTrimMove = 64;          // trim units per test move (normal range +-128)
+const long kMaxTrimStates = 4096;  // more combinations: reference state only
+
+struct TrimVar {
+  bool ls = false;        // logical switch (substituted) or physical switch
+  int idx = 0;            // switch index or LS index (0-based)
+  std::vector<int> vals;  // physical: -1 up, 0 mid, 1 down; LS: 0 off, 1 on
+  std::string name;
+};
+
+swsrc_t trimVarSwitch(const TrimVar& v, int val)
+{
+  if (v.ls) {
+    swsrc_t s = SWSRC_FIRST_LOGICAL_SWITCH + v.idx;
+    return val ? s : -s;
+  }
+  return SWSRC_FIRST_SWITCH + v.idx * 3 + (val + 1);
+}
+
+std::string swtchTok(swsrc_t sw)
+{
+  MixData tmp;
+  memset((void*)&tmp, 0, sizeof(tmp));
+  tmp.swtch = sw;
+  return tok(S.mix, "swtch", &tmp);
+}
+
+int switchTypeOf(int idx)
+{
+#if defined(SWITCH_CONFIG)
+  return SWITCH_CONFIG(idx);
+#else
+  return g_model.getSwitchType(idx);
+#endif
+}
+
+void addTrimVar(std::vector<TrimVar>& vars, swsrc_t sw)
+{
+  int a = sw < 0 ? -sw : sw;
+  TrimVar v;
+  if (a >= SWSRC_FIRST_SWITCH && a <= SWSRC_LAST_SWITCH) {
+    v.idx = (a - SWSRC_FIRST_SWITCH) / 3;
+    if (v.idx >= switchGetMaxSwitches()) return;  // function switches: as they are
+    int type = switchTypeOf(v.idx);
+    if (type == SWITCH_NONE) return;
+    v.vals = type == SWITCH_3POS ? std::vector<int>{-1, 0, 1} : std::vector<int>{-1, 1};
+    char name[32] = {0};
+    getSwitchName(name, v.idx);
+    v.name = uiText(name);
+  } else if (a >= SWSRC_FIRST_LOGICAL_SWITCH && a <= SWSRC_LAST_LOGICAL_SWITCH) {
+    v.ls = true;
+    v.idx = a - SWSRC_FIRST_LOGICAL_SWITCH;
+    v.vals = {0, 1};
+    v.name = "L" + std::to_string(v.idx + 1);
+  } else {
+    return;  // ON, trims, telemetry, flight modes...: as they are
+  }
+  for (auto& o : vars)
+    if (o.ls == v.ls && o.idx == v.idx) return;
+  vars.push_back(v);
+}
+
+// LS reference -> ON / !ON for the state being measured
+template <class T>
+void substituteLs(T& field, const std::vector<TrimVar>& vars, const std::vector<int>& digit)
+{
+  swsrc_t s = field;
+  int a = s < 0 ? -s : s;
+  if (a < SWSRC_FIRST_LOGICAL_SWITCH || a > SWSRC_LAST_LOGICAL_SWITCH) return;
+  for (size_t k = 0; k < vars.size(); ++k) {
+    if (!vars[k].ls || vars[k].idx != a - SWSRC_FIRST_LOGICAL_SWITCH) continue;
+    swsrc_t on = vars[k].vals[digit[k]] ? SWSRC_ON : -SWSRC_ON;
+    field = s < 0 ? -on : on;
+    return;
+  }
+}
+
+void trimEval(int16_t* out)
+{
+  evalFlightModeMixes(e_perout_mode_inactive_flight_mode, 0);
+  for (int i = 0; i < MAX_OUTPUT_CHANNELS; ++i) out[i] = applyLimits(i, chans[i]);
+}
+
+const char* trimModeName(const trim_t& t, int fm, int& fromFm)
+{
+  fromFm = -1;
+  if (t.mode == TRIM_MODE_NONE) return "off";
+  if (t.mode == TRIM_MODE_3POS) return "3pos";
+  int p = t.mode >> 1;
+  if (fm == 0 || p == fm) return "own";  // getTrimValue(): FM0 always uses its own
+  fromFm = p;
+  return (t.mode & 1) ? "add" : "fm";
+}
+
+J fmTrims(int fm)
+{
+  J arr = J::arr();
+  for (int t = 0; t < keysGetMaxTrims(); ++t) {
+    const trim_t& tr = g_model.flightModeData[fm].trim[t];
+    int from;
+    J j = J::obj();
+    j.set("trim", t + 1);
+    j.set("mode", trimModeName(tr, fm, from));
+    if (from >= 0) j.set("from_fm", from);
+    j.set("value", (long)tr.value);
+    arr.push(j);
+  }
+  return arr;
+}
+
+J inputTrim(const ExpoData& e)
+{
+  J j = J::obj();
+  j.set("raw", tok(S.expo, "trimSource", &e));
+  int ts = e.trimSource;
+  int src = (int)e.srcRaw;
+  if (src < 0) src = -src;
+  int eff = -1;
+  if (ts < TRIM_ON) {
+    j.set("kind", "trim");
+    eff = -ts - 1;
+  } else if (ts == TRIM_ON) {
+    j.set("kind", "own");  // the stick's own trim; none for other sources
+    if (src >= MIXSRC_FIRST_STICK && src <= MIXSRC_LAST_STICK) eff = src - MIXSRC_FIRST_STICK;
+  } else {
+    j.set("kind", "off");
+  }
+  j.set("trim", eff >= 0 ? J::num(eff + 1) : J::null());
+  j.set("text", eff >= 0 ? uiText(getSourceString(MIXSRC_FIRST_TRIM + eff)) : std::string());
+  return j;
+}
+
+J trimSettings()
+{
+  J j = J::obj();
+  J st = J::obj();
+  int inc = g_model.trimInc;  // -2 exponential, -1..2: 1, 2, 4, 8 units (checkTrims)
+  static const char* names[] = {"exponential", "extra_fine", "fine", "medium", "coarse"};
+  st.set("raw", tok(S.model, "trimInc", &g_model));
+  st.set("name", inc >= -2 && inc <= 2 ? names[inc + 2] : "?");
+  st.set("units", inc == -2 ? J::null() : J::num(1L << (inc + 1)));
+  j.set("step", st);
+  j.set("extended", (bool)g_model.extendedTrims);
+  j.set("range", (long)(g_model.extendedTrims ? TRIM_EXTENDED_MAX : TRIM_MAX));
+  J th = J::obj();
+  int thr = g_model.getThrottleStickTrimSource() - MIXSRC_FIRST_TRIM;
+  th.set("trim", thr + 1);
+  th.set("text", uiText(getSourceString(MIXSRC_FIRST_TRIM + thr)));
+  th.set("idle_only", (bool)g_model.thrTrim);
+  th.set("throttle_reversed", (bool)g_model.throttleReversed);
+  j.set("throttle_trim", th);
+  return j;
+}
+
+double outPct(int d) { return std::round(d * 1000.0 / RESX) / 10.0; }
+
+void trimFacts(J& m)
+{
+  const int nTrims = keysGetMaxTrims();
+  static decltype(g_model.mixData) mixSave;
+  static decltype(g_model.expoData) expoSave;
+  static decltype(g_model.flightModeData) fmSave, fmMove;
+  memcpy((void*)mixSave, g_model.mixData, sizeof(mixSave));
+  memcpy((void*)expoSave, g_model.expoData, sizeof(expoSave));
+  memcpy((void*)fmSave, g_model.flightModeData, sizeof(fmSave));
+
+  // what gates the lines a trim can reach
+  std::vector<TrimVar> vars;
+  for (int i = 0; i < MAX_EXPOS && EXPO_VALID(&g_model.expoData[i]); ++i)
+    addTrimVar(vars, g_model.expoData[i].swtch);
+  for (int i = 0; i < MAX_MIXERS && g_model.mixData[i].srcRaw; ++i)
+    addTrimVar(vars, g_model.mixData[i].swtch);
+  for (int i = 1; i < MAX_FLIGHT_MODES; ++i) addTrimVar(vars, g_model.flightModeData[i].swtch);
+  std::stable_sort(vars.begin(), vars.end(), [](const TrimVar& a, const TrimVar& b) {
+    return a.ls != b.ls ? !a.ls : a.idx < b.idx;
+  });
+  long combos = 1;
+  for (auto& v : vars) combos *= (long)v.vals.size();
+  bool limited = combos > kMaxTrimStates;
+  J test = J::obj();
+  test.set("move_units", (long)kTrimMove);
+  J vn = J::arr();
+  for (auto& v : vars) vn.push(J::str(v.name));
+  test.set("variables", vn);
+  test.set("combinations", limited ? 1L : combos);
+  test.set("limited", limited);
+  if (limited) {  // reference state only: switches up, logical switches off
+    for (auto& v : vars) v.vals.resize(1);
+    combos = 1;
+  }
+
+  // mixer state as at power-on, without the time-dependent parts
+  memset(chans, 0, sizeof(chans));
+  memset(ex_chans, 0, sizeof(ex_chans));
+  memset(act, 0, sizeof(act));
+  memset((void*)mixState, 0, sizeof(mixState));
+  customFunctionsReset();
+#if defined(OVERRIDE_CHANNEL_FUNCTION)
+  // as evalMixes() does without active functions: no channel override
+  for (int i = 0; i < MAX_OUTPUT_CHANNELS; i++) safetyCh[i] = OVERRIDE_CHANNEL_UNDEFINED;
+#endif
+  logicalSwitchesReset();
+  loadCurves();
+  trimsCheckTimer = 0;
+  s_mixer_first_run_done = false;  // slow-downs settle at once
+  anaResetFiltered();
+  for (int i = 0; i < adcGetInputOffset(ADC_INPUT_FLEX) + adcGetMaxInputs(ADC_INPUT_FLEX); i++)
+    anaSetFiltered(i, 0);
+  anaSetFiltered(inputMappingConvertMode(inputMappingGetThrottle()), (uint16_t)-RESX);
+
+  struct ChRes {
+    int moved = 0;
+    int up = 0, down = 0;  // largest change (output units) for a trim move up / down
+    std::vector<char> at;  // moved in combination c
+  };
+  struct Res {
+    int n = 0;  // combinations selecting this FM
+    bool adjustable = true;
+    std::map<int, ChRes> ch;
+  };
+  std::vector<std::vector<Res>> res(MAX_FLIGHT_MODES, std::vector<Res>(nTrims));
+  std::vector<int> fmOf(combos);
+  std::vector<std::vector<int>> digits(combos, std::vector<int>(vars.size()));
+
+#if ETX_VERSION_NUM >= 21200
+  const int allSwitches = switchGetMaxAllSwitches();
+#else
+  const int allSwitches = switchGetMaxSwitches() + switchGetMaxFctSwitches();
+#endif
+  int16_t base[MAX_OUTPUT_CHANNELS], moved[MAX_OUTPUT_CHANNELS];
+  for (long c = 0; c < combos; ++c) {
+    long r = c;
+    for (size_t k = 0; k < vars.size(); ++k) {
+      digits[c][k] = (int)(r % (long)vars[k].vals.size());
+      r /= (long)vars[k].vals.size();
+    }
+    memcpy((void*)g_model.mixData, mixSave, sizeof(mixSave));
+    memcpy((void*)g_model.expoData, expoSave, sizeof(expoSave));
+    memcpy((void*)g_model.flightModeData, fmSave, sizeof(fmSave));
+    for (int i = 0; i < MAX_EXPOS && EXPO_VALID(&g_model.expoData[i]); ++i) {
+      swsrc_t s = g_model.expoData[i].swtch;
+      substituteLs(s, vars, digits[c]);
+      g_model.expoData[i].swtch = s;
+    }
+    for (int i = 0; i < MAX_MIXERS && g_model.mixData[i].srcRaw; ++i) {
+      swsrc_t s = g_model.mixData[i].swtch;
+      substituteLs(s, vars, digits[c]);
+      g_model.mixData[i].swtch = s;
+    }
+    for (int i = 1; i < MAX_FLIGHT_MODES; ++i) {
+      swsrc_t s = g_model.flightModeData[i].swtch;
+      substituteLs(s, vars, digits[c]);
+      g_model.flightModeData[i].swtch = s;
+    }
+    for (int i = 0; i < allSwitches; i++) simuSetSwitch(i, -1);
+    for (size_t k = 0; k < vars.size(); ++k)
+      if (!vars[k].ls) simuSetSwitch(vars[k].idx, vars[k].vals[digits[c][k]]);
+    getSwitchesPosition(true);
+
+    int fm = getFlightMode();
+    mixerCurrentFlightMode = fm;
+    fmOf[c] = fm;
+    trimEval(base);
+    const int tMax = g_model.extendedTrims ? TRIM_EXTENDED_MAX : TRIM_MAX;
+    const int tMin = g_model.extendedTrims ? TRIM_EXTENDED_MIN : TRIM_MIN;
+    for (int t = 0; t < nTrims; ++t) {
+      Res& rs = res[fm][t];
+      rs.n++;
+      for (int dir = 1; dir >= -1; dir -= 2) {
+        memcpy((void*)fmMove, g_model.flightModeData, sizeof(fmMove));
+        int before = getTrimValue(fm, t);
+        int after = limit<int>(tMin, before + dir * kTrimMove, tMax);
+        bool ok = setTrimValue(fm, t, after);
+        if (ok) trimEval(moved);
+        memcpy((void*)g_model.flightModeData, fmMove, sizeof(fmMove));
+        if (!ok) {  // trim disabled or a 3-position switch in this FM
+          rs.adjustable = false;
+          break;
+        }
+        for (int i = 0; i < MAX_OUTPUT_CHANNELS; ++i) {
+          int d = moved[i] - base[i];
+          if (!d) continue;
+          ChRes& cr = rs.ch[i];
+          if (cr.at.empty()) cr.at.assign(combos, 0);
+          if (!cr.at[c]) cr.moved++;
+          cr.at[c] = 1;
+          int& best = dir > 0 ? cr.up : cr.down;
+          if (abs(d) > abs(best)) best = d;
+        }
+      }
+    }
+  }
+  memcpy((void*)g_model.mixData, mixSave, sizeof(mixSave));
+  memcpy((void*)g_model.expoData, expoSave, sizeof(expoSave));
+  memcpy((void*)g_model.flightModeData, fmSave, sizeof(fmSave));
+  for (int i = 0; i < allSwitches; i++) simuSetSwitch(i, -1);
+  getSwitchesPosition(true);
+  mixerCurrentFlightMode = 0;
+
+  // stride of each variable in the combination index
+  std::vector<long> stride(vars.size());
+  for (size_t k = 0, s = 1; k < vars.size(); ++k) {
+    stride[k] = (long)s;
+    s *= vars[k].vals.size();
+  }
+
+  const int thr = g_model.getThrottleStickTrimSource() - MIXSRC_FIRST_TRIM;
+  J arr = J::arr();
+  for (int t = 0; t < nTrims; ++t) {
+    J j = J::obj();
+    j.set("index", t + 1);
+    {
+      MixData tmp;
+      memset((void*)&tmp, 0, sizeof(tmp));
+      tmp.srcRaw = MIXSRC_FIRST_TRIM + t;
+      j.set("source", sourceRef(MIXSRC_FIRST_TRIM + t, tok(S.mix, "srcRaw", &tmp)));
+    }
+    j.set("stick", t < 4 ? J::str(uiText(getMainControlLabel(t))) : J::null());
+    j.set("throttle", t == thr);
+    bool acts = false;
+    J fms = J::arr();
+    for (int fm = 0; fm < MAX_FLIGHT_MODES; ++fm) {
+      if (fm > 0 && fmSave[fm].swtch == SWSRC_NONE) continue;  // never active
+      const Res& rs = res[fm][t];
+      int from;
+      J f = J::obj();
+      f.set("fm", fm);
+      f.set("mode", trimModeName(fmSave[fm].trim[t], fm, from));
+      if (from >= 0) f.set("from_fm", from);
+      f.set("value", (long)fmSave[fm].trim[t].value);
+      f.set("reachable", rs.n > 0);
+      f.set("adjustable", rs.adjustable);
+      J chs = J::arr();
+      for (auto& kv : rs.ch) {
+        const ChRes& cr = kv.second;
+        J c = J::obj();
+        c.set("channel", kv.first + 1);
+        c.set("name", FSTR(g_model.limitData[kv.first].name));
+        c.set("up_pct", J::real(outPct(cr.up)));
+        c.set("down_pct", J::real(outPct(cr.down)));
+        bool cond = cr.moved < rs.n;
+        c.set("conditional", cond);
+        J dep = J::arr();
+        std::vector<size_t> depIdx;
+        if (cond) {
+          for (size_t k = 0; k < vars.size(); ++k) {
+            bool matters = false;
+            for (long x = 0; x < combos && !matters; ++x) {
+              if (fmOf[x] != fm) continue;
+              for (size_t v = 0; v < vars[k].vals.size() && !matters; ++v) {
+                long y = x + ((long)v - digits[x][k]) * stride[k];
+                if (y != x && fmOf[y] == fm && cr.at[y] != cr.at[x]) matters = true;
+              }
+            }
+            if (matters) {
+              dep.push(J::str(vars[k].name));
+              depIdx.push_back(k);
+            }
+          }
+        }
+        c.set("depends_on", dep);
+        J when = J::arr();
+        if (depIdx.size() == 1) {
+          size_t k = depIdx[0];
+          for (size_t v = 0; v < vars[k].vals.size(); ++v) {
+            bool any = false;
+            for (long x = 0; x < combos && !any; ++x)
+              any = fmOf[x] == fm && digits[x][k] == (int)v && cr.at[x];
+            if (!any) continue;
+            swsrc_t sw = trimVarSwitch(vars[k], vars[k].vals[v]);
+            when.push(switchRef(sw, swtchTok(sw)));
+          }
+        }
+        c.set("when", when);
+        chs.push(c);
+        acts = true;
+      }
+      f.set("channels", chs);
+      fms.push(f);
+    }
+    j.set("flight_modes", fms);
+    j.set("acts", acts);
+    arr.push(j);
+  }
+  m.set("trim_settings", trimSettings());
+  m.set("trim_test", test);
+  m.set("trims", arr);
+}
+
 J flightModes()
 {
   J arr = J::arr();
@@ -595,6 +1009,7 @@ J flightModes()
     j.set("switch", switchRef(i == 0 ? SWSRC_NONE : f.swtch, i == 0 ? "" : tok(S.fm, "swtch", &f)));
     j.set("fade_in_s", J::real(f.fadeIn / 10.0));
     j.set("fade_out_s", J::real(f.fadeOut / 10.0));
+    j.set("trims", fmTrims(i));  // since v0.3.3
     arr.push(j);
   }
   return arr;
@@ -619,6 +1034,7 @@ J inputs()
     j.set("flight_modes", fmMask(e.flightModes));
     static const char* sides[] = {"none", "positive", "negative", "both"};
     j.set("side", sides[e.mode & 3]);
+    j.set("trim", inputTrim(e));  // since v0.3.3
     arr.push(j);
   }
   return arr;
@@ -1199,6 +1615,7 @@ J describeModel(const std::string& path, const FileResult& r,
   m.set("inputs", inputs());
   m.set("mixes", mixes());
   m.set("outputs", outputs());
+  trimFacts(m);  // since v0.3.3: trim_settings, trim_test, trims
   m.set("logical_switches", logicalSwitches());
   m.set("special_functions", specialFunctions());
   m.set("global_variables", globalVars());
