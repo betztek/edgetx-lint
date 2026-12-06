@@ -194,7 +194,7 @@
             "line": 146,
             "path": "switchWarningState",
             "message": "legacy 'switchWarningState: Bu' is unpacked by EdgeTX 2.12.5 at 3 bits per switch, but this version stores 2 bits per switch: the start-up switch warnings load on the wrong switches/positions",
-            "hint": "re-save the model on EdgeTX 2.10/2.11 first (it rewrites the key as 'switchWarning'), or replace the line with the 'switchWarning:' block"
+            "hint": "re-save the model on EdgeTX 2.10/2.11 first (it rewrites the key as 'switchWarning'), replace the line with the 'switchWarning:' block, or upgrade to EdgeTX 2.12.6 or later, which unpacks it at 2 bits per switch"
           },
           {
             "severity": "info",

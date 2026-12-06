@@ -1,17 +1,18 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-04 (v0.3.3: describe trims).
+2026-12-06 (v0.3.4 prepared: EdgeTX 2.12.6 and 2.11.9).
 
 ## State
 
 | Item | State |
 |---|---|
 | `main` | `24854a0` (PR #25, docs; release commit `2836df5`, PR #24). Latest release **v0.3.3** (`2836df5`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). rc-config on v0.3.3 since rc-config PR #25 (merged 2026-12-04). |
+| v0.3.4 | **Prepared 2026-12-06, not released** (branch `claude/edgetx-maintenance-update-m9iyru`): backends for EdgeTX **v2.11.9 and v2.12.6** (14 in all), `version-trap` for legacy `switchWarningState` now asks EdgeTX's own reader (no false positive on 2.12.6), new `checksum` error for `manuallyEdited: 1` with a passing checksum on ≤2.11.8 and 2.12.0–2.12.5, submodule on v2.12.6. See "EdgeTX 2.12.6 and 2.11.9". To ship: merge, run the Release workflow with `tag: v0.3.4`, then merge rc-config's 2.12.6 retarget (same branch name there). |
 | v0.3.3 | Released 2026-12-04 (PR #24; release run all green, incl. Action smoke tests): describe `trims[]` (what each trim moves, measured on EdgeTX's mixer per flight mode), `trim_settings`, `trim_test`, `inputs[].trim`, `flight_modes[].trims`. See "describe: trims". rc-config PR #25 (merged) uses it for the controls sheets' trims line; rc-config README step 15 done. |
 | v0.3.2 | Released 2026-12-01 (PR #21): `telemetry_sensors[]` details + `discovered_as[]` (EdgeTX's own id decode, Spektrum/FrSky only), radio `pots[]` `available`/`type`. See "describe: telemetry sensors and pots". |
 | v0.3.1 | Released 2026-12-01 (PR #17): `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
-| Open PRs | Dependabot only. **#11** (`third_party/edgetx` submodule bump; #2 before it, now closed): **don't merge**, the submodule must stay on a release tag (v2.12.5); versions are added per "Adding an EdgeTX version". Owner may close it. **#13/#14** (`upload-artifact` v7, `download-artifact` v8: Node 24): fine to take, best just before a release; they only touch `ci.yml`/`release.yml`. Checkout was done in PR #19 (Dependabot #12 closed itself). |
+| Open PRs | Dependabot only. **#11** (`third_party/edgetx` submodule bump; #2 before it, now closed): **don't merge**, the submodule must stay on a release tag (v2.12.6 since v0.3.4); versions are added per "Adding an EdgeTX version". Owner may close it. **#13/#14** (`upload-artifact` v7, `download-artifact` v8: Node 24): fine to take, best just before a release; they only touch `ci.yml`/`release.yml`. Checkout was done in PR #19 (Dependabot #12 closed itself). |
 | Release `v0.1.0` | Published: `edgetx-lint-linux-x64.tar.gz` + `.sha256`, 8 backends (tx16s, pocket × v2.10.6, v2.10.7, v2.11.8, v2.12.5). **Its Action is broken** (see PR #4). The tarball and `scripts/install.sh v0.1.0` work. |
 | PR #4 | Merged: Action fixes, CI `action` job, EdgeTX v2.10.0, this handoff. |
 | Ruleset on `main` | Set by the owner: PR required + `ci-ok` check |
@@ -49,11 +50,10 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    missing mixed outputs on the Pocket. describe.py remains only for the
    print radio-settings page (radio.yml); delete it when that moves.
 6. ~~**v0.2.1**~~ released; rc-config bumped (rc-config PR #15).
-7. **Before the 2.12 upgrade (rc-config README step 6):** TX16S model16 and
-   Pocket model00 still have the legacy `switchWarningState`; on 2.12.5 their
-   start-up warnings load on the wrong switches (model16: SF up → SH mid;
-   model00: SA–SD up → SA up, SB mid, SD up, SE mid). Re-save both on the
-   radios under 2.10.x first (the radio rewrites the key as `switchWarning`).
+7. ~~**Before the 2.12 upgrade:** re-save TX16S model16 and Pocket model00 on
+   2.10.x~~ (legacy `switchWarningState`, misread by 2.12.5). **Obsolete since
+   2026-12-06:** the upgrade target is 2.12.6, which reads it correctly
+   (EdgeTX #7902; checked on both real files, see "EdgeTX 2.12.6 and 2.11.9").
 8. ~~**v0.2.2**~~ released; rc-config PR #17 (drops describe.py) merged.
 9. ~~**`simulate` subcommand (mixer tests)**~~ released in v0.3.0 (see
    "simulate: state" below). rc-config runs `scripts/step7/rehearse.sh` as a
@@ -65,19 +65,61 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 
 | Who | What | Where |
 |---|---|---|
-| Owner | Re-save model16 (TX16S) and model00 (Pocket) on 2.10.x, send SD zips | rc-config README step 6 |
+| Owner | Merge edgetx-lint v0.3.4, run the Release workflow (`tag: v0.3.4`), then merge rc-config's 2.12.6 retarget once its `ci-ok` is green | "EdgeTX 2.12.6 and 2.11.9" |
 | Owner | Night Vapor L4 sensor: EVIN or A2 | rc-config README item 11 |
-| Owner | 4-in-1 / ELRS firmware versions; DSM Tools Suite; then the 2.12.5 upgrade | rc-config README steps 4–6 |
+| Owner | 4-in-1 / ELRS firmware versions; DSM Tools Suite; then the 2.12.6 upgrade (no re-saves needed) | rc-config README steps 4–6 |
 | Owner | Feedback on the print docs | rc-config README step 10 |
 | Owner | At the next bench session: flip to screen 2 on the Carbon Cub (model16) and Timber X (model13); are the battery widgets blank? | rc-config README item 12 |
 | Owner | Optional: delete the stale `v0.1.0` tag/release | step 4 above |
 | Owner | Next bench session: telemetry log runs for Cub, Timber X, Night Vapor (also answers item 11); photos of both radios (front + top) | rc-config README items 13b, 14; rc-config `docs/TELEMETRY-BENCH.md` |
 | Claude | With the logs: `scripts/telemetry_log.py ... --write` per plane, rebuild docs + print | rc-config README item 13 |
 | Claude | With the photos: `controls_sheet.py add-photo`, place anchors with `grid`, check the render | rc-config README item 14 |
-| Claude | Import the re-saved zips; confirm the 2.12.5 previews go green **and the `rehearsal` job stays green** (the re-saved model16 changes the stand-ins `rebuild.py` starts from) | rc-config CLAUDE.md "Importing a zip" |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
+
+## EdgeTX 2.12.6 and 2.11.9 (2026-12-06)
+
+- **Released upstream 2026-11-29** (maintenance releases; 2.12.6 is the one to
+  upgrade to). Diffed v2.12.5..v2.12.6 under `radio/src/storage`, the mixer,
+  switches, trims and telemetry. Relevant here:
+  - **#7902** `r_swtchWarn` unpacks legacy `switchWarningState` at 2 bits per
+    switch (was 3 into a 2-bit field since 2.12.0) and skips unknown switches
+    instead of stopping. Our old check keyed on the schema's element width, so
+    it would have flagged every such file on 2.12.6. Now it calls the
+    schema node's own reader on `"Bu"` and checks the result lands in element
+    1: version-free, no EdgeTX patch.
+  - **#8093** `writeGeneralSettings()` took the checksum before clearing
+    `manuallyEdited`; `loadRadioSettingsYaml()` only cleared it on the
+    stale-checksum path. So `manuallyEdited: 1` with a passing checksum
+    (matching, or none/0 on a file > 25 bytes) stayed set, the first save
+    wrote a file failing its own checksum, and the next boot reset the radio
+    settings (upstream issue #8074). Fixed in 2.11.9 and 2.12.6; 2.10.x is
+    not fixed. New `checksum` error, gated with `ETX_VERSION_NUM`
+    (behaviour can't be probed without running the writer); fixture
+    `broken/RADIO-manually-edited/radio.yml`. The existing hint "set
+    `manuallyEdited: 1`" for a stale checksum stays safe (that path clears it).
+  - Not affecting the linter or describe: extended trims stop at the normal
+    limit (`checkTrims()`, key handling only; describe uses `setTrimValue()`),
+    radian/degree conversion factor, Spektrum 0x18 dual battery now
+    `Batt2*` for the second pack plus an RX-quality pseudo sensor (no fixture
+    uses them; rc-config's docs are on 2.10.x), GX10 schema.
+- **Result:** every golden on 2.11.9 equals 2.11.8 and 2.12.6 equals 2.12.5
+  with version strings normalised, except the two fixes above. Existing tags'
+  goldens changed only by the switch-warning hint text (now mentions 2.12.6).
+- **rc-config on 2.12.6** (local run with these backends): today's files lint
+  clean on v2.12.6 (2.12.5: 1 `version-trap` per radio); the step-7
+  rehearsal passes with the same 94 + 7 expected failures on today's files;
+  2.12.6 stand-ins differ from 2.12.5 ones only in `semver` and the corrected
+  switch warnings (on 2.12.5 without the re-save, STUDENT's warning landed
+  on SE mid, and SE is momentary on the Pocket). So the owner's re-saves are
+  dropped and rc-config targets 2.12.6.
+- **Order:** this PR → Release v0.3.4 → rc-config retarget PR (pins v0.3.4;
+  its CI fails until the release exists). rc-config's branch is stacked on
+  its PR #27 (same README/SDCARD lines); merge #27 first.
+- **CI `action` job** still lints with `v2.12.5`: it runs the *published*
+  release, which has no 2.12.6 backend until v0.3.4. Move it to v2.12.6 after
+  the release. Release smoke tests already use v2.12.6.
 
 ## describe: trims (v0.3.3, 2026-12-04)
 
@@ -368,9 +410,9 @@ says to what the radio loads. A faithful port would keep the bugs below.
 |---|---|---|---|
 | `lint` tx16s | v2.10.6 | yes | what the TX16S runs |
 | `lint` pocket | v2.10.0 | yes | what the Pocket runs |
-| `preview` tx16s, pocket | v2.12.5 | no (`continue-on-error`) | shows version traps before upgrading |
+| `preview` tx16s, pocket | v2.12.6 (v2.12.5 until rc-config's retarget PR) | no (`continue-on-error`) | shows version traps before upgrading |
 | `docs` | — | yes | installs edgetx-lint (`install.sh`), `facts.py --check-ci` (its `EDGETX` = the `lint` matrix), `build_docs.py tx16s` + `pocket`, then `git diff --exit-code docs/` |
-| `rehearsal` | v2.12.5 | no (`continue-on-error`) | rc-config `scripts/step7/rehearse.sh`: 2.12.5 stand-ins → step-7 edits → verify.sh → `sim/` scenarios (edgetx-lint `simulate`, v0.3.0) |
+| `rehearsal` | v2.12.6 (`EDGETX_TARGET` in the step-7 scripts) | no (`continue-on-error`) | rc-config `scripts/step7/rehearse.sh`: stand-ins → step-7 edits → verify.sh → `sim/` scenarios (edgetx-lint `simulate`, v0.3.0) |
 | `ci-ok` | — | — | `needs: [lint, docs]`, `if: always()`. **The one check that gates merges** (by convention: rulesets aren't enforced on a private free-plan repo). |
 
 - **Files linted:** `<radio>/MODELS/*.yml <radio>/RADIO/radio.yml`.
