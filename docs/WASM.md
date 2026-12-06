@@ -19,10 +19,11 @@ site itself is not started, on purpose (see "Gates").
 
 ## Gates before building the site
 
-1. **The owner has checked the printed controls sheets for both radios**
-   (rc-config README item 14). Publishing a sheet nobody validated on paper
-   multiplies its mistakes.
+1. ~~**The owner has checked the printed controls sheets for both radios**
+   (rc-config README item 14).~~ Done 2026-12-06: both good after the Pocket
+   drawing was corrected from the owner's photos (rc-config PR #31).
 2. **`describe` has gone about a month without changes the sheets need.**
+   Last such change v0.3.3 (2026-12-04), so about 2027-01-04 at the earliest.
    Three releases (v0.3.1–v0.3.3) landed in four days; each would have meant
    new WebAssembly files and site changes.
 3. ~~**The backends work as WebAssembly.**~~ Done 2026-12-06 (this page).
