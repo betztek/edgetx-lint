@@ -1,14 +1,15 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-06 (v0.3.4 released: EdgeTX 2.12.6 and 2.11.9; rc-config post-upgrade order).
+2026-12-06 (v0.3.4 released: EdgeTX 2.12.6 and 2.11.9; WebAssembly backends, PR #28; rc-config post-upgrade order).
 
 ## State
 
 | Item | State |
 |---|---|
-| `main` | `d3a080d` (PR #31, docs only since the release). Latest release **v0.3.4** (`b2a6aee`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 14 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6). rc-config moves to v0.3.4 / 2.12.6 in rc-config PR #28. |
+| `main` | `eb04f27` (PR #28; since the release: WebAssembly spike and docs). Latest release **v0.3.4** (`b2a6aee`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 14 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6). rc-config moves to v0.3.4 / 2.12.6 in rc-config PR #28. |
 | v0.3.4 | **Released 2026-12-06** (PR #29; release run all green, incl. Action smoke tests on v2.12.6, the first release run with `checkout@v7`): backends for EdgeTX **v2.11.9 and v2.12.6** (14 in all), `version-trap` for legacy `switchWarningState` now asks EdgeTX's own reader (no false positive on 2.12.6), new `checksum` error for `manuallyEdited: 1` with a passing checksum on ≤2.11.8 and 2.12.0–2.12.5, submodule on v2.12.6. See "EdgeTX 2.12.6 and 2.11.9". rc-config's 2.12.6 retarget: rc-config PR #28. |
+| WebAssembly (experimental) | Spike 2026-12-06, PR #28: every backend builds with Emscripten, zero EdgeTX patches (force-included std headers in `CMakeLists.txt`); `run_tests.py` passes on the Node flavour; the browser flavour is byte-identical (headless Chrome, `wasm/compare.js`). CI job `wasm` (every version in the matrix, part of `ci-ok`). For a static setup-sheet site for other users (owner, 2026-12-05). **Site not started on purpose**: gates, owner decisions and next steps in `docs/WASM.md`. Not released. |
 | v0.3.3 | Released 2026-12-04 (PR #24; release run all green, incl. Action smoke tests): describe `trims[]` (what each trim moves, measured on EdgeTX's mixer per flight mode), `trim_settings`, `trim_test`, `inputs[].trim`, `flight_modes[].trims`. See "describe: trims". rc-config PR #25 (merged) uses it for the controls sheets' trims line; rc-config README step 15 done. |
 | v0.3.2 | Released 2026-12-01 (PR #21): `telemetry_sensors[]` details + `discovered_as[]` (EdgeTX's own id decode, Spektrum/FrSky only), radio `pots[]` `available`/`type`. See "describe: telemetry sensors and pots". |
 | v0.3.1 | Released 2026-12-01 (PR #17): `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
@@ -60,8 +61,12 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    non-blocking `rehearsal` CI job. **When step 7 lands:** add a blocking
    `simulate` leg on the real files (`scripts/simulate.sh <radio> v2.12.5`)
    per model as its step-7 PR merges, and drop `rehearsal` once all have.
+10. **Setup-sheet web app (WebAssembly):** backends done (PR #28). Don't
+    start the site before the gates in `docs/WASM.md` (owner's paper check
+    of the controls sheets; `describe` stable for about a month); then its
+    "Next steps" in order. Three owner decisions are open there.
 
-## Outstanding work (all repos, 2026-12-02)
+## Outstanding work (all repos, 2026-12-06)
 
 | Who | What | Where |
 |---|---|---|
@@ -75,6 +80,8 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | With the owner's sheet check: fix label positions in `docs/sheets/<radio>/layout.yml`, rebuild print | rc-config README item 14 |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then, after the telemetry bench, step 7 with `scripts/step7/` (one PR per plane/radio in CHANGE-PLAN's "Order of the step-7 PRs"; the Cub and Timber X PRs fix item 12's battery widgets; bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
+| Owner | Web app: where the sheet code goes public (edgetx-lint or a new repo); generic fallback sheet for undrawn radios; which radios next | `docs/WASM.md` → open decisions |
+| Claude | Web app, once its gates are met: WebAssembly size, rc-config sheet-code split, Pyodide vs port, site, release packaging | `docs/WASM.md` → next steps |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
 
 ## EdgeTX 2.12.6 and 2.11.9 (2026-12-06)
@@ -432,8 +439,8 @@ says to what the radio loads. A faithful port would keep the bugs below.
 4. `python3 tests/run_tests.py --bin-dir dist/bin --update`. The goldens for
    existing tags must not change. Then run the tests again without
    `--update`.
-5. Add the tag to the matrices in `.github/workflows/ci.yml` and
-   `release.yml`, and to the README.
+5. Add the tag to the matrices in `.github/workflows/ci.yml` (both the
+   `test` and `wasm` jobs) and `release.yml`, and to the README.
 
 ## Session environment gotchas (Claude Code cloud)
 
