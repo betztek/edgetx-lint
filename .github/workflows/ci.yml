@@ -78,7 +78,7 @@ jobs:
         continue-on-error: true
         with:
           radio: tx16s
-          edgetx: v2.12.5
+          edgetx: v2.12.6
           files: ${{ matrix.files }}
           version: latest
       - name: Exit code is ${{ matrix.want }}
