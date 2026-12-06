@@ -62,8 +62,9 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    `simulate` leg on the real files (`scripts/simulate.sh <radio> v2.12.5`)
    per model as its step-7 PR merges, and drop `rehearsal` once all have.
 10. **Setup-sheet web app (WebAssembly):** backends done (PR #28). Don't
-    start the site before the gates in `docs/WASM.md` (owner's paper check
-    of the controls sheets; `describe` stable for about a month); then its
+    start the site before the gates in `docs/WASM.md` (`describe` stable
+    for about a month, so 2027-01-04 at the earliest; the owner's sheet check
+    is done, 2026-12-06); then its
     "Next steps" in order. Three owner decisions are open there.
 
 ## Outstanding work (all repos, 2026-12-06)
@@ -71,7 +72,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Who | What | Where |
 |---|---|---|
 | Owner | Night Vapor L4 sensor: EVIN or A2 | rc-config README item 11 |
-| Owner | Pocket 4-in-1 version, controls-sheet check; then upgrade day: 2.12.6, 4-in-1/ELRS firmware, DSM Tools Suite (no re-saves needed) | rc-config README "The order from here", steps 4–6 |
+| Owner | Upgrade day: 2.12.6, 4-in-1/ELRS firmware, DSM Tools Suite (no re-saves needed). Pocket 4-in-1 version and the controls-sheet check done 2026-12-06 | rc-config `docs/UPGRADE-TX16S.md`, `docs/UPGRADE-POCKET.md` (rc-config PR #31) |
 | Owner | Feedback on the print docs | rc-config README step 10 |
 | Owner | Optional: delete the stale `v0.1.0` tag/release | step 4 above |
 | Owner | After upgrade day: copy Claude's radio.yml (SD Logs global function), rediscover sensors and log the telemetry bench for Cub, Timber X, Night Vapor (also answers item 11) | rc-config README "After upgrade day" step 2, `docs/TELEMETRY-BENCH.md` |
