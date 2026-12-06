@@ -54,7 +54,7 @@ jobs:
       - name: Test
         run: python3 tests/run_tests.py --bin-dir dist/bin
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: edgetx-lint-${{ matrix.edgetx }}-linux-x64
           path: dist/
@@ -126,7 +126,7 @@ jobs:
             python3 wasm/cases.py "$radio" | node wasm/compare.js dist-wasm/web "$b"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: edgetx-lint-wasm-${{ matrix.edgetx }}
           path: dist-wasm/web/
