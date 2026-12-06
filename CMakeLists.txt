@@ -81,6 +81,19 @@ set(TESTS_ASAN OFF CACHE BOOL "" FORCE)
 
 add_subdirectory("${EDGETX_SRC}" edgetx EXCLUDE_FROM_ALL)
 
+# WebAssembly (experimental, docs/WASM.md): EdgeTX's sources lean on headers
+# that glibc/libstdc++ include transitively and Emscripten's libc++ doesn't.
+# Force-include them on the command line instead of touching EdgeTX.
+if(EMSCRIPTEN)
+  set(LINT_WASM_FORCE_INCLUDES
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstdlib>"
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cmath>"
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include vector>"
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include algorithm>")
+  target_compile_options(radiolib_native PRIVATE ${LINT_WASM_FORCE_INCLUDES})
+  target_compile_options(simu_drivers PRIVATE ${LINT_WASM_FORCE_INCLUDES})
+endif()
+
 set(ETX_RADIO_SRC "${EDGETX_SRC}/radio/src")
 get_directory_property(ETX_INCLUDES DIRECTORY "${ETX_RADIO_SRC}" INCLUDE_DIRECTORIES)
 get_directory_property(ETX_DEFS DIRECTORY "${ETX_RADIO_SRC}" COMPILE_DEFINITIONS)
@@ -88,34 +101,56 @@ get_target_property(ETX_IFACE_OPTS radiolib_native INTERFACE_COMPILE_OPTIONS)
 
 set(BACKEND_NAME "edgetx-lint-${LINT_RADIO}-${EDGETX_TAG}")
 
-add_executable(edgetx-lint-backend
-  src/backend/main.cpp
-  src/backend/linter.cpp
-  src/backend/describe.cpp
-  src/backend/simulate.cpp
-  src/backend/json.cpp
-  src/backend/schema.cpp
-  src/backend/report.cpp
-  src/backend/simu_stubs.cpp
-  $<TARGET_OBJECTS:radiolib_native>
-  $<TARGET_OBJECTS:simu_drivers>
-)
-target_include_directories(edgetx-lint-backend PRIVATE
-  ${ETX_INCLUDES}
-  "${ETX_RADIO_SRC}/targets/simu"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/backend")
-target_compile_definitions(edgetx-lint-backend PRIVATE
-  ${ETX_DEFS}
-  LINT_VERSION="${LINT_VERSION}"
-  LINT_RADIO="${LINT_RADIO}"
-  LINT_EDGETX_TAG="${EDGETX_TAG}")
-target_compile_options(edgetx-lint-backend PRIVATE ${ETX_IFACE_OPTS} -Wno-unused-parameter)
-add_dependencies(edgetx-lint-backend radiolib_native simu_drivers)
+# One function so the WebAssembly build can link the same objects twice.
+function(lint_backend tgt)
+  add_executable(${tgt}
+    src/backend/main.cpp
+    src/backend/linter.cpp
+    src/backend/describe.cpp
+    src/backend/simulate.cpp
+    src/backend/json.cpp
+    src/backend/schema.cpp
+    src/backend/report.cpp
+    src/backend/simu_stubs.cpp
+    $<TARGET_OBJECTS:radiolib_native>
+    $<TARGET_OBJECTS:simu_drivers>
+  )
+  target_include_directories(${tgt} PRIVATE
+    ${ETX_INCLUDES}
+    "${ETX_RADIO_SRC}/targets/simu"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/backend")
+  target_compile_definitions(${tgt} PRIVATE
+    ${ETX_DEFS}
+    LINT_VERSION="${LINT_VERSION}"
+    LINT_RADIO="${LINT_RADIO}"
+    LINT_EDGETX_TAG="${EDGETX_TAG}")
+  target_compile_options(${tgt} PRIVATE ${ETX_IFACE_OPTS} -Wno-unused-parameter)
+  add_dependencies(${tgt} radiolib_native simu_drivers)
+  target_link_libraries(${tgt} PRIVATE Threads::Threads)
+  set_target_properties(${tgt} PROPERTIES OUTPUT_NAME ${BACKEND_NAME})
+endfunction()
+
 find_package(Threads REQUIRED)
-target_link_libraries(edgetx-lint-backend PRIVATE Threads::Threads)
-target_link_options(edgetx-lint-backend PRIVATE -static-libstdc++ -static-libgcc)
+lint_backend(edgetx-lint-backend)
 set_target_properties(edgetx-lint-backend PROPERTIES
-  OUTPUT_NAME ${BACKEND_NAME}
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/libexec/edgetx-lint)
+if(EMSCRIPTEN)
+  # WebAssembly (experimental, docs/WASM.md), two flavours of the same objects:
+  #   edgetx-lint-backend      Node, real file system (NODERAWFS): run_tests.py
+  #                            runs it through a wrapper script
+  #   edgetx-lint-backend-web  browser/worker ES module, in-memory files, run
+  #                            by wasm/backend.mjs -> <build>/web/
+  set(LINT_WASM_LINK -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576 -sEXIT_RUNTIME=1)
+  target_link_options(edgetx-lint-backend PRIVATE ${LINT_WASM_LINK} -sNODERAWFS=1)
+  lint_backend(edgetx-lint-backend-web)
+  target_link_options(edgetx-lint-backend-web PRIVATE ${LINT_WASM_LINK}
+    -sENVIRONMENT=web,worker -sMODULARIZE=1 -sEXPORT_ES6=1
+    -sEXPORT_NAME=createBackend -sINVOKE_RUN=0 "-sEXPORTED_RUNTIME_METHODS=callMain,FS")
+  set_target_properties(edgetx-lint-backend-web PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/web)
+else()
+  # Release binaries should run on any recent glibc system without matching C++ runtime
+  target_link_options(edgetx-lint-backend PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 
 message(STATUS "edgetx-lint backend: ${BACKEND_NAME} (PCB=${PCB} PCBREV=${PCBREV})")

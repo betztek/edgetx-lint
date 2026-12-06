@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>edgetx-lint (WebAssembly test page)</title>
+<p>Test harness for the WebAssembly backend; see docs/WASM.md.</p>
+<script type="module">
+  import { loadBackend } from './backend.mjs';
+  window.loadBackend = loadBackend;
+  window.ready = true;
+</script>
