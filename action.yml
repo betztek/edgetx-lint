@@ -10,7 +10,7 @@ inputs:
     description: "Radio the files are for (tx16s | pocket)"
     required: true
   edgetx:
-    description: "EdgeTX release to lint against, e.g. v2.12.5 (default: newest bundled)"
+    description: "EdgeTX release to lint against, e.g. v2.12.6 (default: newest bundled)"
     required: false
     default: ""
   files:

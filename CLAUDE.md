@@ -62,10 +62,13 @@ ignore or misread.
     GVar encoding range, file semver vs backend version on opposite sides of
     2.11. On 2.12 these fields are 10-bit (`SourceNumVal`), so -1024 is
     stored as 0.
-    Also legacy `switchWarningState` where the schema's `switchWarning`
-    element is < 3 bits (2.12): EdgeTX's reader packs 3 bits per switch.
+    Also legacy `switchWarningState` where this build's own reader (probed
+    with "Bu") doesn't land in `switchWarning`'s element layout: 2.12.0–2.12.5
+    pack 3 bits per switch into 2-bit elements; 2.12.6 fixed it (#7902).
   - radio.yml: checksum (radio discards the file on mismatch unless
-    `manuallyEdited`), board/flavour mismatch.
+    `manuallyEdited`), board/flavour mismatch. On ≤2.11.8 and 2.12.0–2.12.5
+    (`ETX_VERSION_NUM`), `manuallyEdited: 1` with a passing checksum is an
+    error: the radio's next save writes a bad checksum (EdgeTX #8093).
 - EdgeTX TRACEs go to stdout, even from static constructors: the backend
   redirects fd 1 in a `constructor(101)` and prints only to the saved fd.
   `EDGETX_LINT_TRACE=1` shows EdgeTX's traces on stderr.
@@ -88,7 +91,7 @@ ignore or misread.
 ```sh
 scripts/setup-deps.sh                      # Ubuntu 24.04: cmake, ninja, libclang, pillow, lz4...
 git submodule update --init --depth 1 third_party/edgetx
-scripts/checkout-edgetx.sh v2.12.5         # any tag; pulls EdgeTX's nested submodules
+scripts/checkout-edgetx.sh v2.12.6         # any tag; pulls EdgeTX's nested submodules
 scripts/build.sh tx16s                     # -> dist/bin/edgetx-lint + dist/libexec/edgetx-lint/*
 scripts/build.sh pocket
 python3 tests/run_tests.py --bin-dir dist/bin
@@ -115,11 +118,11 @@ compiling it can leave a stale object; `touch` and rebuild.
 ## Usage
 
 ```sh
-edgetx-lint check --radio tx16s --edgetx v2.12.5 MODELS/*.yml RADIO/radio.yml
+edgetx-lint check --radio tx16s --edgetx v2.12.6 MODELS/*.yml RADIO/radio.yml
 edgetx-lint check --radio pocket --format json model01.yml
 edgetx-lint check --radio tx16s --format github --warn-unknown ...
 edgetx-lint describe --radio tx16s --edgetx v2.10.6 --multi Multi.txt RADIO/radio.yml MODELS/*.yml
-edgetx-lint simulate --radio tx16s --edgetx v2.12.5 RADIO/radio.yml MODELS/model16.yml sim/*.json
+edgetx-lint simulate --radio tx16s --edgetx v2.12.6 RADIO/radio.yml MODELS/model16.yml sim/*.json
 edgetx-lint list
 <backend> dump-default model|radio     # EdgeTX's own defaults (fixture source)
 <backend> roundtrip FILE               # what the radio writes back after loading

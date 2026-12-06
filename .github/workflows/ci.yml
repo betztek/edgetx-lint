@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edgetx: [v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5]
+        edgetx: [v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6]
     steps:
       - uses: actions/checkout@v7
 
@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edgetx: [v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5]
+        edgetx: [v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6]
     env:
       EMSDK_VERSION: 7.0.3        # bump deliberately; see docs/WASM.md
       PLAYWRIGHT_VERSION: 1.63.0
@@ -150,7 +150,7 @@ jobs:
         continue-on-error: true
         with:
           radio: tx16s
-          edgetx: v2.12.5
+          edgetx: v2.12.6
           files: ${{ matrix.files }}
           version: latest
       - name: Exit code is ${{ matrix.want }}

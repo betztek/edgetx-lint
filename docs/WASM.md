@@ -63,8 +63,9 @@ site itself is not started, on purpose (see "Gates").
    route there.
 5. **Release packaging.** `release.yml` builds the web backends and publishes
    them (release assets, and the site to GitHub Pages).
-6. **Versions:** add v2.12.6 (released after our pin) and, once stable,
-   EdgeTX 3.0 (which builds for the browser upstream already).
+6. **Versions:** EdgeTX 3.0 once it is stable (it builds for the browser
+   upstream already). A new version goes into both CI matrices (`test` and
+   `wasm`; HANDOFF "Adding an EdgeTX version").
 
 ## Spike result (2026-12-06)
 
@@ -77,7 +78,7 @@ The backends build with Emscripten **with zero patches to EdgeTX** and give
 | tx16s v2.10.6 | 0 failures | 78/78; real files identical to native | 2.6 MB | 0.97 MB |
 | pocket v2.12.5 | 0 failures | 78/78 | 1.4 MB | 0.53 MB |
 
-v2.10.0, v2.10.7 and v2.11.8 were first built by CI (PR #28).
+v2.10.0, v2.10.7, v2.11.8, v2.11.9 and v2.12.6 were first built by CI (PR #28).
 
 Speed in Chromium: compile 17–40 ms from localhost; `describe` on a radio
 plus four models about 0.3 s; one `simulate` run 75–185 ms (native: about

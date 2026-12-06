@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        edgetx: [v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5]
+        edgetx: [v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6]
     steps:
       - uses: actions/checkout@v7
       - name: Tag matches VERSION
@@ -93,8 +93,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {radio: tx16s, edgetx: v2.12.5, files: "tests/fixtures/tx16s/valid/*.yml tests/fixtures/tx16s/valid/RADIO/radio.yml", want: "0"}
-          - {radio: tx16s, edgetx: v2.12.5, files: "tests/fixtures/tx16s/broken/typo-key.yml", want: "1"}
+          - {radio: tx16s, edgetx: v2.12.6, files: "tests/fixtures/tx16s/valid/*.yml tests/fixtures/tx16s/valid/RADIO/radio.yml", want: "0"}
+          - {radio: tx16s, edgetx: v2.12.6, files: "tests/fixtures/tx16s/broken/typo-key.yml", want: "1"}
           - {radio: pocket, edgetx: v2.10.6, files: "tests/fixtures/pocket/valid/**/*.yml", want: "0"}
           - {radio: pocket, edgetx: v2.10.6, files: "tests/fixtures/pocket/broken/lowercase-hex-escape.yml", want: "1"}
     steps:
