@@ -1,9 +1,9 @@
 version: 2
+# No gitsubmodule entry on purpose: Dependabot can only move third_party/edgetx
+# to the tip of EdgeTX's default branch, but the submodule must stay on a
+# release tag. New EdgeTX versions are added by hand (docs/HANDOFF.md,
+# "Adding an EdgeTX version"). It opened #2 and #11, both refused.
 updates:
-  - package-ecosystem: gitsubmodule
-    directory: /
-    schedule:
-      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:
