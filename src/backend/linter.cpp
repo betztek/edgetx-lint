@@ -875,6 +875,29 @@ FileResult lintFile(const std::string& path, const Options& opt)
         }
       }
     }
+#if ETX_VERSION_NUM < 21109 || (ETX_VERSION_NUM >= 21200 && ETX_VERSION_NUM < 21206)
+    // EdgeTX #8093 (fixed in 2.11.9 and 2.12.6): when the checksum check passes
+    // (matching checksum, or none/0 on a file > 25 bytes), 'manuallyEdited: 1'
+    // stays set in RAM. writeGeneralSettings() takes the checksum before
+    // clearing it, so the radio's first save writes a radio.yml that fails its
+    // own checksum; on the next boot the radio resets its settings to defaults.
+    if (!err && g_eeGeneral.manuallyEdited) {
+      bool checksumPasses = fileChecksum < 0 || (fileChecksum == 0 && bytes.size() > 25) ||
+                            crc16(0, (const uint8_t*)bytes.data() + skip,
+                                  (uint32_t)(bytes.size() - skip), 0xFFFF) == (uint16_t)fileChecksum;
+      if (checksumPasses) {
+        int line = 1;
+        for (auto& r : s.recs)
+          if (r.path == "manuallyEdited") line = r.line;
+        addf(Severity::Error, "checksum", line, "manuallyEdited",
+             "'manuallyEdited: 1' with a checksum that passes: EdgeTX " VERSION
+             " keeps the flag set, and its next save of radio.yml writes a checksum that "
+             "doesn't match the file (EdgeTX #8093, fixed in 2.11.9 and 2.12.6); on the boot "
+             "after that the radio resets its settings to defaults",
+             "set 'manuallyEdited: 0' (manuallyEdited is only for a stale checksum)");
+      }
+    }
+#endif
     // board check (w_board is write-only, FLAVOUR is what this build writes)
     for (auto& r : s.recs)
       if (r.path == "board" && r.value != FLAVOUR)
@@ -975,14 +998,30 @@ FileResult lintFile(const std::string& path, const Options& opt)
   if (!trapDone) versionTrap(s, res.semver, nullptr);
 
   // Legacy 'switchWarningState' (files from EdgeTX <= 2.9): EdgeTX's reader
-  // unpacks it at 3 bits per switch. Where this build stores switch warnings
-  // in narrower elements (2 bits in 2.12), every warning lands on the wrong
-  // switch/position, e.g. "Fu" (SF up) loads as SH mid on 2.12.5.
+  // unpacked it at 3 bits per switch up to 2.12.5, while 2.12 stores switch
+  // warnings in 2-bit elements, so every warning landed on the wrong
+  // switch/position, e.g. "Fu" (SF up) loads as SH mid on 2.12.5. EdgeTX
+  // 2.12.6 (#7902) unpacks it at 2 bits. Rather than keying on versions, ask
+  // this build's own reader: decode "Bu" (switch index 1, state up = 1) and
+  // check that it lands in element 1 of 'switchWarning'.
   if (!isRadio) {
     const YamlNode* swn = nullptr;
-    for (const YamlNode* n = root->u._array.child; n && n->type != YDT_NONE; ++n)
-      if (n->tag && !strcmp(n->tag, "switchWarning")) swn = n;
-    if (swn && swn->type == YDT_ARRAY && swn->size < 3) {
+    const YamlNode* legacy = nullptr;
+    for (const YamlNode* n = root->u._array.child; n && n->type != YDT_NONE; ++n) {
+      if (!n->tag) continue;
+      if (!strcmp(n->tag, "switchWarning")) swn = n;
+      if (!strcmp(n->tag, "switchWarningState")) legacy = n;
+    }
+    bool readerMatches = true;
+    if (swn && swn->type == YDT_ARRAY && legacy && legacy->type == YDT_CUSTOM &&
+        legacy->u._cust_attr.read) {
+      uint8_t buf[16] = {0};
+      legacy->u._cust_attr.read(nullptr, buf, 0, "Bu", 2);
+      uint64_t got = 0;
+      memcpy(&got, buf, sizeof(got));
+      readerMatches = (got == (uint64_t(1) << swn->size));
+    }
+    if (!readerMatches) {
       for (auto& r : s.recs) {
         if (r.path != "switchWarningState" || r.value.empty()) continue;
         addf(Severity::Error, "version-trap", r.line, r.path,
@@ -990,7 +1029,8 @@ FileResult lintFile(const std::string& path, const Options& opt)
              " at 3 bits per switch, but this version stores " + std::to_string(swn->size) +
                  " bits per switch: the start-up switch warnings load on the wrong switches/positions",
              "re-save the model on EdgeTX 2.10/2.11 first (it rewrites the key as 'switchWarning'), "
-             "or replace the line with the 'switchWarning:' block");
+             "replace the line with the 'switchWarning:' block, or upgrade to EdgeTX 2.12.6 or "
+             "later, which unpacks it at 2 bits per switch");
       }
     }
   }

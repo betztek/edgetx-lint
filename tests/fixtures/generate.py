@@ -420,6 +420,13 @@ def radios(radio, rad):
     write(radio, "broken/RADIO-typo", "radio.yml",
           sub(rad, "ppmunit: 0", "ppmUnit: 0"))
 
+    # manuallyEdited set while the checksum check passes (no checksum line):
+    # EdgeTX <= 2.11.8 and 2.12.0-2.12.5 write a bad checksum on the next save
+    # and reset the radio settings on the boot after (EdgeTX #8093).
+    os.makedirs(os.path.join(HERE, radio, "broken", "RADIO-manually-edited"), exist_ok=True)
+    write(radio, "broken/RADIO-manually-edited", "radio.yml",
+          sub(rad, "manuallyEdited: 0", "manuallyEdited: 1"))
+
 
 def describe_radio(radio, valid_radio):
     """Radio settings for `describe`'s radio facts: a global function,

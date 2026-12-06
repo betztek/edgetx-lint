@@ -23,10 +23,10 @@ release and runs your files through it.
 ## Usage
 
 ```sh
-edgetx-lint check --radio tx16s --edgetx v2.12.5 MODELS/*.yml RADIO/radio.yml
+edgetx-lint check --radio tx16s --edgetx v2.12.6 MODELS/*.yml RADIO/radio.yml
 edgetx-lint check --radio pocket --format json MODELS/model01.yml
 edgetx-lint describe --radio tx16s --edgetx v2.10.6 --multi Multi.txt RADIO/radio.yml MODELS/*.yml
-edgetx-lint simulate --radio tx16s --edgetx v2.12.5 RADIO/radio.yml MODELS/model16.yml sim/*.json
+edgetx-lint simulate --radio tx16s --edgetx v2.12.6 RADIO/radio.yml MODELS/model16.yml sim/*.json
 edgetx-lint list        # installed radio / EdgeTX backends
 ```
 
@@ -77,8 +77,8 @@ MODELS/typo.yml:41: error [unknown-key] mixData[1].wieght: unknown key 'wieght':
 | `out-of-range` | error | number does not fit the field; radio stores something else |
 | `bad-index` | error | array index beyond the radio's limit; whole entry dropped |
 | `parse-aborted` | error | EdgeTX's parser stops; the rest of the file is ignored |
-| `version-trap` | error | numeric weight/offset in the ≤2.10 GVar encoding, read across the 2.11 boundary; legacy `switchWarningState` on a version that stores fewer than 3 bits per switch (2.12) |
-| `checksum` | error | `radio.yml` checksum mismatch without `manuallyEdited`: radio discards the file |
+| `version-trap` | error | numeric weight/offset in the ≤2.10 GVar encoding, read across the 2.11 boundary; legacy `switchWarningState` where this version's own reader doesn't decode it into the stored `switchWarning` layout (2.12.0–2.12.5; fixed in 2.12.6) |
+| `checksum` | error | `radio.yml` checksum mismatch without `manuallyEdited`: radio discards the file. Also `manuallyEdited: 1` with a checksum that passes, on ≤2.11.8 and 2.12.0–2.12.5: the radio's next save writes a bad checksum and the boot after resets the settings (EdgeTX #8093) |
 | `wrong-radio` | error | `radio.yml` `board:` differs from `--radio` |
 | `load-failed` / `io-error` | error | file cannot be loaded/read |
 | `duplicate-key` | warning | later value overrides an earlier one |
@@ -106,7 +106,7 @@ MODELS/typo.yml:41: error [unknown-key] mixData[1].wieght: unknown key 'wieght':
   `simu_drivers`, the same objects `gtests-radio` links). No patches to EdgeTX.
 
 Supported: `tx16s` (`PCB=X10 PCBREV=TX16S`), `pocket` (`PCB=X7
-PCBREV=POCKET`); EdgeTX v2.10.0, v2.10.6, v2.10.7, v2.11.8 and v2.12.5 are built and
+PCBREV=POCKET`); EdgeTX v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5 and v2.12.6 are built and
 tested in CI and shipped in the release. Other tags usually build unchanged
 (`scripts/build.sh RADIO /path/to/edgetx`).
 
@@ -126,10 +126,10 @@ From source (Ubuntu 24.04): see [CLAUDE.md](CLAUDE.md#build--test).
 ## GitHub Action
 
 ```yaml
-- uses: betztek/edgetx-lint@v0.1.1
+- uses: betztek/edgetx-lint@v0.3.4
   with:
     radio: tx16s
-    edgetx: v2.12.5
+    edgetx: v2.12.6
     files: "tx16s/MODELS/*.yml tx16s/RADIO/radio.yml"
     args: --quiet
 ```
