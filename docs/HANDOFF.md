@@ -8,7 +8,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Item | State |
 |---|---|
 | `main` | `24854a0` (PR #25, docs; release commit `2836df5`, PR #24). Latest release **v0.3.3** (`2836df5`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). rc-config on v0.3.3 since rc-config PR #25 (merged 2026-12-04). |
-| WebAssembly (experimental) | Spike 2026-12-06, PR #PRNUM: every backend builds with Emscripten, zero EdgeTX patches (force-included std headers in `CMakeLists.txt`); `run_tests.py` passes on the Node flavour; the browser flavour is byte-identical (headless Chrome, `wasm/compare.js`). CI job `wasm` (all five versions, part of `ci-ok`). For a static setup-sheet site for other users (owner, 2026-12-05). **Site not started on purpose**: gates, owner decisions and next steps in `docs/WASM.md`. Not released. |
+| WebAssembly (experimental) | Spike 2026-12-06, PR #28: every backend builds with Emscripten, zero EdgeTX patches (force-included std headers in `CMakeLists.txt`); `run_tests.py` passes on the Node flavour; the browser flavour is byte-identical (headless Chrome, `wasm/compare.js`). CI job `wasm` (all five versions, part of `ci-ok`). For a static setup-sheet site for other users (owner, 2026-12-05). **Site not started on purpose**: gates, owner decisions and next steps in `docs/WASM.md`. Not released. |
 | v0.3.3 | Released 2026-12-04 (PR #24; release run all green, incl. Action smoke tests): describe `trims[]` (what each trim moves, measured on EdgeTX's mixer per flight mode), `trim_settings`, `trim_test`, `inputs[].trim`, `flight_modes[].trims`. See "describe: trims". rc-config PR #25 (merged) uses it for the controls sheets' trims line; rc-config README step 15 done. |
 | v0.3.2 | Released 2026-12-01 (PR #21): `telemetry_sensors[]` details + `discovered_as[]` (EdgeTX's own id decode, Spektrum/FrSky only), radio `pots[]` `available`/`type`. See "describe: telemetry sensors and pots". |
 | v0.3.1 | Released 2026-12-01 (PR #17): `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |
@@ -61,7 +61,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
    non-blocking `rehearsal` CI job. **When step 7 lands:** add a blocking
    `simulate` leg on the real files (`scripts/simulate.sh <radio> v2.12.5`)
    per model as its step-7 PR merges, and drop `rehearsal` once all have.
-10. **Setup-sheet web app (WebAssembly):** backends done (PR #PRNUM). Don't
+10. **Setup-sheet web app (WebAssembly):** backends done (PR #28). Don't
     start the site before the gates in `docs/WASM.md` (owner's paper check
     of the controls sheets; `describe` stable for about a month); then its
     "Next steps" in order. Three owner decisions are open there.

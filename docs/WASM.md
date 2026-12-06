@@ -77,8 +77,7 @@ The backends build with Emscripten **with zero patches to EdgeTX** and give
 | tx16s v2.10.6 | 0 failures | 78/78; real files identical to native | 2.6 MB | 0.97 MB |
 | pocket v2.12.5 | 0 failures | 78/78 | 1.4 MB | 0.53 MB |
 
-v2.10.0, v2.10.7 and v2.11.8 were first built by CI (PR that added the
-`wasm` job).
+v2.10.0, v2.10.7 and v2.11.8 were first built by CI (PR #28).
 
 Speed in Chromium: compile 17–40 ms from localhost; `describe` on a radio
 plus four models about 0.3 s; one `simulate` run 75–185 ms (native: about
