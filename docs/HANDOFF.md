@@ -66,14 +66,14 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Who | What | Where |
 |---|---|---|
 | Owner | Night Vapor L4 sensor: EVIN or A2 | rc-config README item 11 |
-| Owner | 4-in-1 / ELRS firmware versions; DSM Tools Suite; then the 2.12.6 upgrade (no re-saves needed) | rc-config README steps 4–6 |
+| Owner | Pocket 4-in-1 version, controls-sheet check; then upgrade day: 2.12.6, 4-in-1/ELRS firmware, DSM Tools Suite (no re-saves needed) | rc-config README "The order from here", steps 4–6 |
 | Owner | Feedback on the print docs | rc-config README step 10 |
-| Owner | At the next bench session: flip to screen 2 on the Carbon Cub (model16) and Timber X (model13); are the battery widgets blank? | rc-config README item 12 |
 | Owner | Optional: delete the stale `v0.1.0` tag/release | step 4 above |
-| Owner | Next bench session: telemetry log runs for Cub, Timber X, Night Vapor (also answers item 11); photos of both radios (front + top) | rc-config README items 13b, 14; rc-config `docs/TELEMETRY-BENCH.md` |
+| Owner | After upgrade day: copy Claude's radio.yml (SD Logs global function), rediscover sensors and log the telemetry bench for Cub, Timber X, Night Vapor (also answers item 11) | rc-config README "After upgrade day" step 2, `docs/TELEMETRY-BENCH.md` |
+| Claude | From the upgrade-day snapshot: `radio_edits.py logging` on the radio's own 2.12.6 radio.yml, lint it, send it | rc-config `scripts/step7/radio_edits.py` |
 | Claude | With the logs: `scripts/telemetry_log.py ... --write` per plane, rebuild docs + print | rc-config README item 13 |
-| Claude | With the photos: `controls_sheet.py add-photo`, place anchors with `grid`, check the render | rc-config README item 14 |
-| Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then step 7 with `scripts/step7/` (one PR per plane/radio, bench check each) | rc-config README step 7, `scripts/step7/README.md` |
+| Claude | With the owner's sheet check: fix label positions in `docs/sheets/<radio>/layout.yml`, rebuild print | rc-config README item 14 |
+| Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then, after the telemetry bench, step 7 with `scripts/step7/` (one PR per plane/radio in CHANGE-PLAN's "Order of the step-7 PRs"; the Cub and Timber X PRs fix item 12's battery widgets; bench check each) | rc-config README step 7, `scripts/step7/README.md` |
 | Claude | After step 6: helis | rc-config README step 9 |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
 
