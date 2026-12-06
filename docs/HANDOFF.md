@@ -1,13 +1,13 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-06 (v0.3.4 released: EdgeTX 2.12.6 and 2.11.9).
+2026-12-06 (v0.3.4 released: EdgeTX 2.12.6 and 2.11.9; rc-config post-upgrade order).
 
 ## State
 
 | Item | State |
 |---|---|
-| `main` | `b2a6aee` (PR #29). Latest release **v0.3.4** (`b2a6aee`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 14 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6). rc-config moves to v0.3.4 / 2.12.6 in rc-config PR #28. |
+| `main` | `d3a080d` (PR #31, docs only since the release). Latest release **v0.3.4** (`b2a6aee`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 14 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6). rc-config moves to v0.3.4 / 2.12.6 in rc-config PR #28. |
 | v0.3.4 | **Released 2026-12-06** (PR #29; release run all green, incl. Action smoke tests on v2.12.6, the first release run with `checkout@v7`): backends for EdgeTX **v2.11.9 and v2.12.6** (14 in all), `version-trap` for legacy `switchWarningState` now asks EdgeTX's own reader (no false positive on 2.12.6), new `checksum` error for `manuallyEdited: 1` with a passing checksum on ≤2.11.8 and 2.12.0–2.12.5, submodule on v2.12.6. See "EdgeTX 2.12.6 and 2.11.9". rc-config's 2.12.6 retarget: rc-config PR #28. |
 | v0.3.3 | Released 2026-12-04 (PR #24; release run all green, incl. Action smoke tests): describe `trims[]` (what each trim moves, measured on EdgeTX's mixer per flight mode), `trim_settings`, `trim_test`, `inputs[].trim`, `flight_modes[].trims`. See "describe: trims". rc-config PR #25 (merged) uses it for the controls sheets' trims line; rc-config README step 15 done. |
 | v0.3.2 | Released 2026-12-01 (PR #21): `telemetry_sensors[]` details + `discovered_as[]` (EdgeTX's own id decode, Spektrum/FrSky only), radio `pots[]` `available`/`type`. See "describe: telemetry sensors and pots". |
@@ -23,7 +23,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | rc-config docs | rc-config PR #14 merged 2026-11-30: `build_docs.py`/`build_print.py` take model facts from `edgetx-lint describe` via rc-config `scripts/facts.py`; lint Action `@v0.2.0`. |
 | v0.2.1 | Released 2026-12-01 (PR #7): `switch_warnings` in describe, `version-trap` for legacy `switchWarningState` on 2.12. rc-config on `@v0.2.1` since rc-config PR #15. |
 | v0.2.2 | Released 2026-12-01 (PR #8): describe radio facts (`board`, `inactivity_timer_min`, `global_functions`, `trainer_mix`). rc-config PR #17 uses them and deletes describe.py. |
-| rc-config step 7 | Rehearsed 2026-12-01 on 2.12.5 stand-ins (rc-config PR #16); tested text-edit tools in rc-config `scripts/step7/` (PR #17). Waits for the 2.12.5 upgrade. |
+| rc-config step 7 | Rehearsed 2026-12-01 on 2.12.5 stand-ins (rc-config PR #16), re-run 2026-12-06 on 2.12.6 stand-ins (same result); tested text-edit tools in rc-config `scripts/step7/` (PR #17; `radio_edits.py logging` since rc-config PR #29). Waits for the 2.12.6 upgrade, then the telemetry bench; order in rc-config README "The order from here" and CHANGE-PLAN "Order of the step-7 PRs". |
 | `simulate` | PR #10 merged, **released in v0.3.0** (2026-12-01); PR #15 docs. rc-config's scenarios (`sim/`, rc-config PR #18, merged) pass on the step-7 rehearsal and fail on today's files; rc-config CI runs the rehearsal as a non-blocking `rehearsal` job (rc-config PR #19, merged; first run green). rc-config's `lint`/`preview` Action stays `@v0.2.2` (check is unchanged in v0.3.0; bump whenever convenient). |
 
 ## Next steps, in order
