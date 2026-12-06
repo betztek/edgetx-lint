@@ -1,34 +1,88 @@
-# WebAssembly backends (experimental)
+# WebAssembly backends (experimental) and the setup-sheet web app
 
-Goal: run `check`, `describe` and `simulate` in a browser, so a static site
-(no server, files never leave the user's device) can build setup sheets from
-what EdgeTX actually loads. This page records the feasibility spike of
-2026-12-06; nothing here is released or wired into CI yet.
+Goal: a static website where any EdgeTX user drops in their SD card's
+`RADIO/` and `MODELS/` and gets setup sheets (rc-config's controls sheets and
+field cards) built from what EdgeTX actually loads. No server: the backends
+run in the browser as WebAssembly, so files never leave the user's device.
 
-## Result
+Status (2026-12-06): the backends work in the browser and CI tests them. The
+site itself is not started, on purpose (see "Gates").
+
+## Decisions so far
+
+| Decision | Who, when |
+|---|---|
+| The web app is for other EdgeTX users, not for the owner's own workflow (that stays: zips to a Claude session) | owner, 2026-12-05 |
+| Static hosting only (e.g. GitHub Pages from a public repo); no server | owner, 2026-12-05 |
+| Explore now with the cheap parts (this spike); build the site only after the gates below | owner, 2026-12-05 |
+| The site takes every number from `describe` in WebAssembly, never from parsing EdgeTX YAML in JavaScript (the reason this project exists: version traps, `ON`/`OFF`, GVar encodings) | Claude, 2026-12-05; follows CLAUDE.md |
+
+## Gates before building the site
+
+1. **The owner has checked the printed controls sheets for both radios**
+   (rc-config README item 14). Publishing a sheet nobody validated on paper
+   multiplies its mistakes.
+2. **`describe` has gone about a month without changes the sheets need.**
+   Three releases (v0.3.1–v0.3.3) landed in four days; each would have meant
+   new WebAssembly files and site changes.
+3. ~~**The backends work as WebAssembly.**~~ Done 2026-12-06 (this page).
+
+## Open decisions for the owner
+
+- **Where the sheet code lives.** `controls_sheet.py`, `radio_art.py`,
+  `build_print.py` and `docs/sheets/<radio>/layout.yml` are in rc-config,
+  which is private. A public site needs them in a public repo (edgetx-lint or
+  a new one). The art is our own drawing (no photos, no logos), so it can be
+  published; nothing from rc-config's `manuals/`, `planes/` or models goes
+  along.
+- **A generic fallback sheet.** Only the TX16S and Pocket are drawn. Each
+  extra radio costs about 1–3 days (drawing, `layout.yml`, an edgetx-lint
+  backend). A plain diagram of switches and pots by name, built from
+  `describe`'s radio facts, would cover every radio we have a backend for,
+  with drawings as upgrades. Without it, the site is niche.
+- **Which radios next**, if any beyond the two.
+
+## Next steps when the gates are met, in order
+
+1. **Size (about half a day).** TX16S v2.12.5 is 2.5 MB gzipped (it links
+   all of EdgeTX's radio library, GUI included). Try `-Oz`, `wasm-opt`, LTO,
+   `--gc-sections`. CI's job summary lists each backend's size.
+2. **rc-config: split the sheet code from the repo (about half a day, rc-config
+   PR).** The sheet code should take `describe` JSON + `layout.yml` + optional
+   notes and return HTML, without repo paths or running edgetx-lint itself.
+   rc-config's generated docs must come out byte-identical.
+3. **Python in the page (Pyodide, includes PyYAML) or a port to
+   JavaScript/TypeScript** (about 1,500 lines). Pyodide keeps one code base
+   shared with rc-config but adds about 10 MB to the first load; a port means
+   two copies to keep in step. Decide with step 2 in hand.
+4. **Site skeleton.** Read `RADIO/radio.yml`'s `board` and `semver` (through
+   the backend's own `describe`, not JavaScript YAML parsing) to pick the
+   backend; load only that one; run `describe` in a Web Worker; render;
+   print with the browser (the pages already set `@page` sizes). Check iOS
+   Safari: it only partly honors `@page` size, so the PDF may need another
+   route there.
+5. **Release packaging.** `release.yml` builds the web backends and publishes
+   them (release assets, and the site to GitHub Pages).
+6. **Versions:** add v2.12.6 (released after our pin) and, once stable,
+   EdgeTX 3.0 (which builds for the browser upstream already).
+
+## Spike result (2026-12-06)
 
 The backends build with Emscripten **with zero patches to EdgeTX** and give
 **byte-identical output** to the native backends.
 
-| Backend | Builds | `run_tests.py` (Node) | Real files vs native | `.wasm` | gzip -9 |
-|---|---|---|---|---|---|
-| tx16s v2.12.5 | yes | 0 failures (66 runs) | identical | 4.8 MB | 2.5 MB |
-| tx16s v2.10.6 | yes | 0 failures | identical | 2.6 MB | 0.97 MB |
-| pocket v2.12.5 | yes | 0 failures | identical | 1.4 MB | 0.53 MB |
+| Backend | `run_tests.py` (Node flavour) | Browser vs reference | `.wasm` | gzip -9 |
+|---|---|---|---|---|
+| tx16s v2.12.5 | 0 failures | 78/78 fixtures; 81/81 against the native release on real user files (locally, not committed) | 4.8 MB | 2.5 MB |
+| tx16s v2.10.6 | 0 failures | 78/78; real files identical to native | 2.6 MB | 0.97 MB |
+| pocket v2.12.5 | 0 failures | 78/78 | 1.4 MB | 0.53 MB |
 
-- **Node** (`LINT_WASM_ENV=node`): `tests/run_tests.py` runs unchanged
-  through a wrapper script, including every `describe` golden and the
-  `simulate` checks.
-- **Browser** (`LINT_WASM_ENV=web`, headless Chromium via
-  `wasm/compare-native.js`): tx16s v2.12.5 gave 81/81 identical results (exit
-  code and stdout) against the native release backend: `dump-default`,
-  `check --format json` and `roundtrip` on every fixture and on a real
-  user's files (locally, not committed), `describe --multi` on all models,
-  and `simulate` with a real scenario set. pocket v2.12.5: 60/60 on the
-  fixtures.
-- Speed in Chromium: compile 17–40 ms from localhost; `describe` on a radio
-  plus four models about 0.3 s; one `simulate` run 75–185 ms. Native is about
-  20 ms for the same `describe`; nobody will notice in a page.
+v2.10.0, v2.10.7 and v2.11.8 were first built by CI (PR that added the
+`wasm` job).
+
+Speed in Chromium: compile 17–40 ms from localhost; `describe` on a radio
+plus four models about 0.3 s; one `simulate` run 75–185 ms (native: about
+20 ms for the same `describe`).
 
 ### The one build change
 
@@ -37,34 +91,56 @@ EdgeTX's sources rely on headers that glibc/libstdc++ include transitively
 doesn't. `CMakeLists.txt` force-includes them (`-include …`, C++ only) on
 EdgeTX's `radiolib_native` and `simu_drivers` targets when `EMSCRIPTEN` is
 set. That is a compiler flag in our build, not a change to EdgeTX's tree.
-Native builds are unaffected.
+Native builds are unaffected. If a future EdgeTX tag fails with "no member
+named X in namespace std" or "use of undeclared identifier", add the header
+there.
 
 wasm32 is ILP32 like the radio's ARM; the native x86-64 backends are LP64.
 Any layout dependence would have shown up in the goldens; none did.
 
-## Build and test
+## How it is built
+
+One Emscripten build per (radio, EdgeTX tag) compiles EdgeTX once and links
+two targets from the same objects:
+
+| Target | Output | Use |
+|---|---|---|
+| `edgetx-lint-backend` | `dist-wasm/node/<backend>.{js,wasm}` + a wrapper script `<backend>` | Node, real file system (`NODERAWFS`); `run_tests.py --bin-dir dist-wasm/node` runs it unchanged |
+| `edgetx-lint-backend-web` | `dist-wasm/web/<backend>.{js,wasm}` + `index.html`, `backend.mjs` | Browser or worker ES module, in-memory files |
 
 ```sh
 git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
-~/emsdk/emsdk install latest && ~/emsdk/emsdk activate latest   # spike used emcc 7.0.3
+~/emsdk/emsdk install 7.0.3 && ~/emsdk/emsdk activate 7.0.3   # CI pins the same
 source ~/emsdk/emsdk_env.sh
 scripts/setup-deps.sh
-scripts/build-wasm.sh tx16s                       # -> dist-wasm/node/ (+ wrapper)
+scripts/build-wasm.sh tx16s                       # [EDGETX_SRC] [DIST]
 python3 tests/run_tests.py --bin-dir dist-wasm/node
-scripts/build-wasm.sh tx16s third_party/edgetx web   # -> dist-wasm/web/
+# browser flavour vs a reference backend (the Node flavour, or a native one)
+NODE_PATH=$(npm root -g) python3 wasm/cases.py tx16s | \
+  node wasm/compare.js dist-wasm/web dist-wasm/node/edgetx-lint-tx16s-v2.12.5
 ```
 
-Browser comparison (needs a native backend, e.g. from `scripts/install.sh`):
+`wasm/cases.py RADIO` prints every file-only command `run_tests.py` runs on
+the fixtures (dump-default, check, roundtrip, describe, simulate).
+`wasm/compare.js` serves `dist-wasm/web` on a local port, runs each case in
+headless Chromium and with the reference executable, and exits 1 on any
+difference in exit code or stdout. To compare real files, write your own
+cases (absolute paths are copied into the page's file system under the same
+path); never commit real users' files.
 
-```sh
-cp wasm/index.html wasm/backend.mjs dist-wasm/web/
-(cd dist-wasm/web && python3 -m http.server 8765 &)
-# one JSON array of backend arguments per line; absolute file paths are
-# copied into the page's in-memory file system under the same path
-echo '["check","--format","json","'$PWD'/tests/fixtures/tx16s/valid/model-default.yml"]' > /tmp/cases
-NODE_PATH=$(npm root -g) node wasm/compare-native.js \
-  http://localhost:8765/index.html ~/.local/edgetx-lint/libexec/edgetx-lint/edgetx-lint-tx16s-v2.12.5 < /tmp/cases
-```
+TX16S takes about 1 min on 4 cores, Pocket about 40 s. Emscripten is not
+wired to ccache.
+
+### CI
+
+`.github/workflows/ci.yml` job `wasm`, one leg per EdgeTX version in the
+matrix, part of `ci-ok`: builds both radios, runs `run_tests.py` on the Node
+flavour, runs `compare.js` (installed Google Chrome, Playwright pinned) for
+the browser flavour, writes the sizes to the job summary and uploads
+`dist-wasm/web` as an artifact (7 days). Emscripten (`EMSDK_VERSION`) and
+Playwright are pinned in the job; bump them deliberately, in their own PR.
+If the job ever blocks unrelated work, demote it with
+`continue-on-error: true` rather than dropping it.
 
 ## Browser API
 
@@ -73,17 +149,4 @@ NODE_PATH=$(npm root -g) node wasm/compare-native.js \
 instance's in-memory file system, calls `main(args)` and returns
 `{rc, stdout, stderr}`. A fresh instance per run because the C++ side keeps
 global state and exits; instantiating from the compiled module is cheap.
-
-## Open questions before building a site
-
-- **Size.** The TX16S 2.12.5 backend is 2.5 MB gzipped because it links all
-  of EdgeTX's radio library, GUI included. Not yet tried: `-Oz`,
-  `wasm-opt`, LTO. A page loads only the one backend the user's
-  `radio.yml` (board + semver) asks for.
-- **Other versions.** v2.10.0, v2.10.7 and v2.11.8 not built yet; given that
-  2.10.6 and 2.12.5 needed nothing extra, expected to work.
-- **CI.** A job that builds the web backends and runs `run_tests.py` on the
-  Node flavour would keep this from rotting. Not added.
-- **The sheet code** (rc-config `controls_sheet.py`, `radio_art.py`) runs on
-  `describe` JSON; in a page it would run under Pyodide or be ported to JS.
-  Separate decision.
+For a site, run it in a Web Worker so the page stays responsive.

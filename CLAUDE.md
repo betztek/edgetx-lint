@@ -102,9 +102,11 @@ Pocket ~40 s.
 
 Prefer the prebuilt release in cloud sessions: `scripts/install.sh latest`.
 
-WebAssembly (experimental, `docs/WASM.md`): `scripts/build-wasm.sh RADIO
-[EDGETX_SRC] [node|web]` with Emscripten on PATH; same tests via
-`run_tests.py --bin-dir dist-wasm/node`.
+WebAssembly (experimental, `docs/WASM.md`, CI job `wasm`):
+`scripts/build-wasm.sh RADIO [EDGETX_SRC]` with Emscripten 7.0.3 on PATH
+builds a Node and a browser flavour into `dist-wasm/`; same tests via
+`run_tests.py --bin-dir dist-wasm/node`, browser check via `wasm/compare.js`.
+A setup-sheet web app is planned there; read its gates before starting it.
 
 Gotchas: EdgeTX ≤2.10's generator only finds `libclang.so` in `/usr/lib` or
 `/usr/local/lib` (setup-deps symlinks it). Editing a source while ninja is
