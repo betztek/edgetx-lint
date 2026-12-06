@@ -1,13 +1,14 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-04 (v0.3.3: describe trims).
+2026-12-06 (WebAssembly spike, docs/WASM.md).
 
 ## State
 
 | Item | State |
 |---|---|
 | `main` | `24854a0` (PR #25, docs; release commit `2836df5`, PR #24). Latest release **v0.3.3** (`2836df5`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 10 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.12.5). rc-config on v0.3.3 since rc-config PR #25 (merged 2026-12-04). |
+| WebAssembly (experimental) | Spike 2026-12-06, branch `ccr-8e00a3c0-gjyncf`: tx16s v2.12.5, tx16s v2.10.6 and pocket v2.12.5 build with Emscripten, zero EdgeTX patches (force-included std headers in `CMakeLists.txt`); `run_tests.py` passes on all three under Node; byte-identical to native in headless Chromium. For a static setup-sheet site for other users (owner, 2026-12-05). Not in CI, not released. See `docs/WASM.md` → open questions. |
 | v0.3.3 | Released 2026-12-04 (PR #24; release run all green, incl. Action smoke tests): describe `trims[]` (what each trim moves, measured on EdgeTX's mixer per flight mode), `trim_settings`, `trim_test`, `inputs[].trim`, `flight_modes[].trims`. See "describe: trims". rc-config PR #25 (merged) uses it for the controls sheets' trims line; rc-config README step 15 done. |
 | v0.3.2 | Released 2026-12-01 (PR #21): `telemetry_sensors[]` details + `discovered_as[]` (EdgeTX's own id decode, Spektrum/FrSky only), radio `pots[]` `available`/`type`. See "describe: telemetry sensors and pots". |
 | v0.3.1 | Released 2026-12-01 (PR #17): `describe` screen facts: `screens[]`, `topbar`, `telemetry_screens[]`, sensor info on every telemetry source, kind `radio`, top-level `builtin_widgets`; linter duplicate-key fix (2.12 top-bar zone N vs screen zone N). rc-config uses it in `facts.py --check-screens` and the docs' "Screens and widgets" tables. |

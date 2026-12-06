@@ -81,6 +81,19 @@ set(TESTS_ASAN OFF CACHE BOOL "" FORCE)
 
 add_subdirectory("${EDGETX_SRC}" edgetx EXCLUDE_FROM_ALL)
 
+# WebAssembly (experimental, docs/WASM.md): EdgeTX's sources lean on headers
+# that glibc/libstdc++ include transitively and Emscripten's libc++ doesn't.
+# Force-include them on the command line instead of touching EdgeTX.
+if(EMSCRIPTEN)
+  set(LINT_WASM_FORCE_INCLUDES
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstdlib>"
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cmath>"
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include vector>"
+    "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include algorithm>")
+  target_compile_options(radiolib_native PRIVATE ${LINT_WASM_FORCE_INCLUDES})
+  target_compile_options(simu_drivers PRIVATE ${LINT_WASM_FORCE_INCLUDES})
+endif()
+
 set(ETX_RADIO_SRC "${EDGETX_SRC}/radio/src")
 get_directory_property(ETX_INCLUDES DIRECTORY "${ETX_RADIO_SRC}" INCLUDE_DIRECTORIES)
 get_directory_property(ETX_DEFS DIRECTORY "${ETX_RADIO_SRC}" COMPILE_DEFINITIONS)
@@ -113,7 +126,21 @@ target_compile_options(edgetx-lint-backend PRIVATE ${ETX_IFACE_OPTS} -Wno-unused
 add_dependencies(edgetx-lint-backend radiolib_native simu_drivers)
 find_package(Threads REQUIRED)
 target_link_libraries(edgetx-lint-backend PRIVATE Threads::Threads)
-target_link_options(edgetx-lint-backend PRIVATE -static-libstdc++ -static-libgcc)
+if(EMSCRIPTEN)
+  # node: the real file system (NODERAWFS), so run_tests.py works unchanged
+  # through a wrapper. web: in-memory files, loaded as an ES module.
+  set(LINT_WASM_ENV "node" CACHE STRING "WebAssembly flavour (node|web)")
+  target_link_options(edgetx-lint-backend PRIVATE -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576)
+  if(LINT_WASM_ENV STREQUAL "node")
+    target_link_options(edgetx-lint-backend PRIVATE -sNODERAWFS=1 -sEXIT_RUNTIME=1)
+  else()
+    target_link_options(edgetx-lint-backend PRIVATE -sENVIRONMENT=web,worker
+      -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createBackend -sINVOKE_RUN=0
+      -sEXIT_RUNTIME=1 "-sEXPORTED_RUNTIME_METHODS=callMain,FS")
+  endif()
+else()
+  target_link_options(edgetx-lint-backend PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 set_target_properties(edgetx-lint-backend PROPERTIES
   OUTPUT_NAME ${BACKEND_NAME}
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/libexec/edgetx-lint)
