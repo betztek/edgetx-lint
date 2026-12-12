@@ -45,9 +45,9 @@ site itself is not started, on purpose (see "Gates").
 
 ## Next steps when the gates are met, in order
 
-1. **Size (about half a day).** TX16S v2.12.5 is 2.5 MB gzipped (it links
-   all of EdgeTX's radio library, GUI included). Try `-Oz`, `wasm-opt`, LTO,
-   `--gc-sections`. CI's job summary lists each backend's size.
+1. ~~**Size.**~~ Done 2026-12-12 (see "Size" below): one UI language
+   took TX16S v2.12.6 from 2.52 MB to 1.06 MB gzipped. More is possible
+   (`-Oz` objects, see "Size") if the site needs it.
 2. **rc-config: split the sheet code from the repo (about half a day, rc-config
    PR).** The sheet code should take `describe` JSON + `layout.yml` + optional
    notes and return HTML, without repo paths or running edgetx-lint itself.
@@ -98,6 +98,32 @@ there.
 
 wasm32 is ILP32 like the radio's ARM; the native x86-64 backends are LP64.
 Any layout dependence would have shown up in the goldens; none did.
+
+## Size (2026-12-12)
+
+Most of the .wasm was fonts. EdgeTX's native builds default to
+`ALL_LANGUAGES=ON`, which compiles in every translation and the Chinese,
+Japanese, Korean and Taiwanese fonts. The backends print English only, so the
+WebAssembly build sets EdgeTX's own option `ALL_LANGUAGES=OFF` (`CMakeLists.txt`;
+`TRANSLATIONS` stays at EdgeTX's default `EN`). Native backends are unchanged.
+
+| Backend (v2.12.6) | `.wasm` before | gzip -9 before | `.wasm` after | gzip -9 after |
+|---|---|---|---|---|
+| tx16s | 4.85 MB | 2.52 MB | 2.86 MB | 1.06 MB |
+| pocket | 1.4 MB (v2.12.5) | 0.53 MB (v2.12.5) | 1.13 MB | 0.44 MB |
+
+Checked locally: `run_tests.py` on the Node flavour passes (both radios).
+`check --format json`, `describe` and `simulate` on rc-config's real files and
+the step-7 rehearsal give the same output from the Node flavour and the
+native v0.3.4 release (23/23). A radio.yml with `uiLanguage: "de"` gives the
+same `describe` output on native and wasm, so the language setting doesn't
+reach the output.
+
+Tried, not kept: wasm-ld map shows the rest is mostly code. Link-time `-Oz`
+saves about 0.6 %; linking EdgeTX's objects through a static archive (so only
+used objects get pulled) another 1 %, because the GUI is reachable from code
+the backends use. Neither is worth the change. Not tried yet: `-Oz` for the
+compile (smaller code, slower `simulate`), LTO.
 
 ## How it is built
 
