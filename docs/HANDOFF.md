@@ -1,6 +1,7 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
+2026-12-12 (GVar count verified for every board; rc-config PR #36 prepares the helis). Before that
 2026-12-06 (v0.3.4 released: EdgeTX 2.12.6 and 2.11.9; WebAssembly backends, PR #28; rc-config post-upgrade order).
 
 ## State
@@ -486,7 +487,9 @@ says to what the radio loads. A faithful port would keep the bugs below.
 ## Known limitations / later
 
 - `postModelLoad()` fix-ups are not simulated.
-- Version-trap ranges assume 9 GVars (true for TX16S; Pocket not verified).
+- Version-trap ranges use 9 GVars. Verified 2026-12-12 for every board: `MAX_GVARS`
+  is an unconditional `9` in `radio/src/dataconstants.h` on v2.8.0, v2.9.0,
+  v2.10.0 and v2.10.6, so the Pocket's ≤2.10 encoding is the same as the TX16S's.
 - Tier 1b Companion cross-check: deferred (needs Qt6 and Rust `rs_dfu`; see the
   README).
 - `simulate` limits: see `docs/SIMULATE.md` → "Not covered".
