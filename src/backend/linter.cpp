@@ -663,7 +663,7 @@ static const std::vector<LegacyGvField>& legacyGvFields()
 static std::string legacyGvName(long v, int bits)
 {
   const long gv1 = bits > 8 ? 1024 : 128;  // GV1_LARGE / GV1_SMALL
-  const int maxGv = 9;                     // the 2.10 reader handles GV1..GV9
+  const int maxGv = 9;  // MAX_GVARS: 9 on every board in 2.8-2.10 (dataconstants.h)
   if (v >= -gv1 && v <= -gv1 + maxGv - 1) return "GV" + std::to_string(v + gv1 + 1);
   if (v <= gv1 - 1 && v >= gv1 - maxGv) return "-GV" + std::to_string(gv1 - v);
   return "";
