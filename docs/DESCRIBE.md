@@ -104,6 +104,7 @@ EdgeTX's order: `stick` 0–3, `stick_text` e.g. `Rud`, `student_channel`
 | `inputs[]` | Expo lines in radio order: `line`, `input` (1-based), `input_name`, `name` (line name), `source`, `weight`, `offset` (`VALUE`, %), `curve` (`CURVE`), `switch`, `flight_modes` (`FMMASK`), `side` (`both` `positive` `negative`); since v0.3.3 `trim`: `raw` (writer token of `trimSource`), `kind` (`own`: the source stick's own trim, none for a non-stick source; `off`; `trim`: a chosen trim), `trim` (1-based trim the line really gets, `null` for none), `text`. |
 | `mixes[]` | Mix lines in radio order: `line`, `channel` (1-based), `channel_name`, `name`, `source`, `weight`, `offset`, `curve`, `op` (`ADD` `MUL` `REPL`), `switch`, `flight_modes`, `include_trim`, `slow_up_s`, `slow_down_s`, `delay_up_s`, `delay_down_s`, `warning`. |
 | `outputs[]` | Channels that are mixed or have non-default limits (a name alone doesn't count): `channel`, `name`, `min`, `max`, `subtrim` (`VALUE`, % of travel), `ppm_center_us`, `symmetrical`, `reversed`, `curve` (`value` index, `text`), `mixed`. |
+| `curves[]` | Since v0.3.5. Every curve EdgeTX counts as used (a header or a point that isn't 0): `index` (1-based; a `CURVE` of type `custom` has the same number in `value`), `name`, `text` (how EdgeTX shows it, e.g. `CV1` without a name), `type` (`standard` `custom`), `smooth`, `points[]` (`x`, `y` in %; a standard curve's `x` are evenly spaced, a custom curve's inner `x` are stored). |
 | `logical_switches[]` | Used ones: `index` (1-based), `func`, `def` (writer tokens), `v1`/`v2` decoded by family (switches for AND/OR/XOR/sticky, sources for comparisons, source + raw number for a/x tests, none for timers), `and_switch`, `delay_s`, `duration_s`. |
 | `special_functions[]` | Used ones: `index` (1-based), `switch`, `func`, `def` (writer tokens), `enabled`. |
 | `global_variables[]` | GVars with a name or a non-zero value: `index` (1-based), `name`, `unit` (`%` or `""`), `prec`, `values[]` (`fm` + `value`, or `fm` + `uses_fm`; FMs that just inherit FM0 are left out). |
@@ -168,6 +169,6 @@ motor only while armed.
 
 ## Not (yet) covered
 
-Curves' points, Crossfire/Ghost sensor decoding, Lua scripts, which option of a
+Crossfire/Ghost sensor decoding, Lua scripts, which option of a
 Lua widget means what (option numbers only), the theme, the trainer channel map, and `postModelLoad()` fix-ups (not
 simulated, same as `check`). Add keys as rc-config's docs need them.

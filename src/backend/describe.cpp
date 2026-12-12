@@ -1116,6 +1116,42 @@ J outputs()
   return arr;
 }
 
+// Since v0.3.5: the model's curves (Model -> Curves), as the radio loaded them.
+// Every curve EdgeTX counts as used (isCurveUsed(): a header or a point that
+// isn't zero). Points are EdgeTX's own storage: y for every point; x for a
+// custom curve's inner points; a standard curve's x are evenly spaced, as
+// getPoint() computes them.
+J curves()
+{
+  loadCurves();
+  J arr = J::arr();
+  for (int i = 0; i < MAX_CURVES; ++i) {
+    if (!isCurveUsed(i)) continue;
+    const CurveHeader& h = g_model.curves[i];
+    const bool custom = h.type == CURVE_TYPE_CUSTOM;
+    const int n = 5 + h.points;
+    const int8_t* pts = curveAddress(i);
+    J j = J::obj();
+    j.set("index", i + 1);
+    j.set("name", FSTR(h.name));
+    j.set("text", uiText(getCurveString(i + 1)));
+    j.set("type", custom ? "custom" : "standard");
+    j.set("smooth", (bool)h.smooth);
+    J p = J::arr();
+    for (int k = 0; k < n; ++k) {
+      J q = J::obj();
+      double x = (custom && k > 0 && k < n - 1) ? pts[n + k - 1]
+                                                : -100.0 + 200.0 * k / (n - 1);
+      q.set("x", J::real(std::round(x * 10) / 10));
+      q.set("y", (long)pts[k]);
+      p.push(q);
+    }
+    j.set("points", p);
+    arr.push(j);
+  }
+  return arr;
+}
+
 J logicalSwitches()
 {
   J arr = J::arr();
@@ -1615,6 +1651,7 @@ J describeModel(const std::string& path, const FileResult& r,
   m.set("inputs", inputs());
   m.set("mixes", mixes());
   m.set("outputs", outputs());
+  m.set("curves", curves());
   trimFacts(m);  // since v0.3.3: trim_settings, trim_test, trims
   m.set("logical_switches", logicalSwitches());
   m.set("special_functions", specialFunctions());
