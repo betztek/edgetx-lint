@@ -257,6 +257,16 @@ def describe_semantics(radio, tag, name, doc):
                   f"mixes after the abort line still described: {lines}")
         else:
             check(lines == [1, 2, 3, 4], f"mixes {lines}")
+    elif name == "curves":
+        cv = model["curves"]
+        got = [(c["index"], c["text"], c["type"], c["smooth"], [(p["x"], p["y"]) for p in c["points"]])
+               for c in cv]
+        want = [(1, "ThN", "standard", False, [(-100, -100), (-50, 30), (0, 30), (50, 30), (100, 30)]),
+                (2, "C2", "custom", True, [(-100, -100), (-50, -20), (20, 40), (100, 100)]),
+                (3, "CV3", "standard", False, [(-100, 50), (0, -50), (100, 75)])]
+        check(got == want, f"curves {got}")
+        c = model["mixes"][0]["curve"]
+        check(c["type"] == "custom" and c["value"] == 1 and c["text"] == "ThN", f"mix curve {c}")
     elif name == "screens":
         check(model["lint"]["errors"] == 0 and model["lint"]["warnings"] == 0,
               f"expected clean lint, got {sorted(lint_rules(model))}")

@@ -570,6 +570,30 @@ def trims_model(radio, model):
     write(radio, "describe", "trims.yml", m)
 
 
+def curves_model(radio, model):
+    """describe/curves.yml: three curves and a mix line that uses one.
+    Curve 1 "ThN": standard, 5 points (a heli throttle curve); curve 2 "C2":
+    custom, 4 points, smooth (x of the inner points stored after the y);
+    curve 3: standard, 3 points, no name (used because its points aren't 0).
+    Mix CH1 uses curve 1. Blocks in 2.10.6's writer format (round-trip
+    identical)."""
+    a = model.index(b'name: "MODEL')
+    m = sub(model, model[a:model.index(b'"', a + 7) + 1].decode(), 'name: "Curves"')
+    m = in_section(m, "mixData:", "   flightModes: 000000000\r\n", crlf(
+        "   flightModes: 000000000\n"
+        "   curve: \n"
+        "      type: 3\n"
+        "      value: 1\n"), 0)
+    pts = [-100, 30, 30, 30, 30, -100, -20, 40, 100, -50, 20, 50, -50, 75]
+    blk = ("curves: \n"
+           "   0:\n      type: 0\n      smooth: 0\n      points: 0\n      name: \"ThN\"\n"
+           "   1:\n      type: 1\n      smooth: 1\n      points: -1\n      name: \"C2\"\n"
+           "   2:\n      type: 0\n      smooth: 0\n      points: -2\n      name: \"\"\n"
+           "points: \n" + "".join("   %d:\n      val: %d\n" % (i, v) for i, v in enumerate(pts)))
+    m = sub(m, "thrTraceSrc: Thr", crlf(blk) + "thrTraceSrc: Thr")
+    write(radio, "describe", "curves.yml", m)
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
@@ -581,6 +605,7 @@ def main():
         screens_model(radio, dump(backend_dir, radio, "model"))
         telemetry_model(radio, dump(backend_dir, radio, "model"))
         trims_model(radio, dump(backend_dir, radio, "model"))
+        curves_model(radio, dump(backend_dir, radio, "model"))
         radios(radio, dump(backend_dir, radio, "radio"))
         with open(os.path.join(HERE, radio, "valid", "RADIO", "radio.yml"), "rb") as f:
             describe_radio(radio, f.read())

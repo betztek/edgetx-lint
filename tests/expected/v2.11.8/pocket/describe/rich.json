@@ -779,6 +779,7 @@
           "mixed": true
         }
       ],
+      "curves": [],
       "trim_settings": {
         "step": {
           "raw": "0",
