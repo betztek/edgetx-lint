@@ -79,6 +79,16 @@ set(NATIVE_BUILD ON CACHE BOOL "" FORCE)
 set(DISABLE_COMPANION ON CACHE BOOL "" FORCE)
 set(TESTS_ASAN OFF CACHE BOOL "" FORCE)
 
+# WebAssembly: one UI language (docs/WASM.md "Size"). EdgeTX's native builds
+# default to ALL_LANGUAGES=ON (language picked at run time), which compiles in
+# every translation plus the Chinese, Japanese, Korean and Taiwanese fonts:
+# about 2 MB of the TX16S .wasm. The backends print English only
+# (TRANSLATIONS defaults to EN). This is EdgeTX's own build option, not a
+# change to its tree; native backends keep EdgeTX's default.
+if(EMSCRIPTEN)
+  set(ALL_LANGUAGES OFF CACHE BOOL "" FORCE)
+endif()
+
 add_subdirectory("${EDGETX_SRC}" edgetx EXCLUDE_FROM_ALL)
 
 # WebAssembly (experimental, docs/WASM.md): EdgeTX's sources lean on headers
