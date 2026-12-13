@@ -1,7 +1,7 @@
 # Handoff: state and next steps
 
 Read this and `CLAUDE.md` before starting work in a new session. Last updated
-2026-12-12 (GVar count verified for every board; rc-config PR #36 prepares the helis). Before that
+2026-12-12 (describe `curves[]`, PR #38; WebAssembly one-language build, PR #37; GVar count verified, PR #36; v0.3.5 prepared, not released). Before that
 2026-12-06 (v0.3.4 released: EdgeTX 2.12.6 and 2.11.9; WebAssembly backends, PR #28; rc-config post-upgrade order).
 
 ## State
@@ -9,6 +9,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Item | State |
 |---|---|
 | `main` | Since the release: WebAssembly spike (PR #28), docs, artifact actions v7/v8 (#13/#14), Dependabot config. Latest release **v0.3.4** (`b2a6aee`): check, describe (incl. screens, telemetry sensor details, fitted pots, trims), simulate; 14 backends (tx16s, pocket × v2.10.0, v2.10.6, v2.10.7, v2.11.8, v2.11.9, v2.12.5, v2.12.6). rc-config moves to v0.3.4 / 2.12.6 in rc-config PR #28. |
+| v0.3.5 | **Prepared 2026-12-12, not released** (version-bump PR; the owner decides the release, it's ask-first): describe `curves[]` (PR #38: every used curve, points as EdgeTX stores them, for rc-config's helis; rc-config PR #38 renders them), WebAssembly built with one UI language (PR #37: TX16S 2.52 → 1.06 MB gzip; native unchanged). After the release: rc-config bumps its pins to v0.3.5 (`lint.yml`, docs job) and rebuilds the docs (today's models then list their `CNT` curve). |
 | v0.3.4 | **Released 2026-12-06** (PR #29; release run all green, incl. Action smoke tests on v2.12.6, the first release run with `checkout@v7`): backends for EdgeTX **v2.11.9 and v2.12.6** (14 in all), `version-trap` for legacy `switchWarningState` now asks EdgeTX's own reader (no false positive on 2.12.6), new `checksum` error for `manuallyEdited: 1` with a passing checksum on ≤2.11.8 and 2.12.0–2.12.5, submodule on v2.12.6. See "EdgeTX 2.12.6 and 2.11.9". rc-config's 2.12.6 retarget: rc-config PR #28. |
 | WebAssembly (experimental) | Spike 2026-12-06, PR #28: every backend builds with Emscripten, zero EdgeTX patches (force-included std headers in `CMakeLists.txt`); `run_tests.py` passes on the Node flavour; the browser flavour is byte-identical (headless Chrome, `wasm/compare.js`). CI job `wasm` (every version in the matrix, part of `ci-ok`). For a static setup-sheet site for other users (owner, 2026-12-05). **Site not started on purpose**: gates, owner decisions and next steps in `docs/WASM.md`. Not released. |
 | v0.3.3 | Released 2026-12-04 (PR #24; release run all green, incl. Action smoke tests): describe `trims[]` (what each trim moves, measured on EdgeTX's mixer per flight mode), `trim_settings`, `trim_test`, `inputs[].trim`, `flight_modes[].trims`. See "describe: trims". rc-config PR #25 (merged) uses it for the controls sheets' trims line; rc-config README step 15 done. |
