@@ -69,7 +69,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
     is done, 2026-12-06); then its
     "Next steps" in order. Three owner decisions are open there.
 
-## Outstanding work (all repos, 2026-12-06)
+## Outstanding work (all repos, 2026-12-13)
 
 | Who | What | Where |
 |---|---|---|
@@ -80,9 +80,8 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Owner | After upgrade day: copy Claude's radio.yml (SD Logs global function), rediscover sensors and log the telemetry bench for Cub, Timber X, Night Vapor (also answers item 11) | rc-config README "After upgrade day" step 2, `docs/TELEMETRY-BENCH.md` |
 | Claude | From the upgrade-day snapshot: `radio_edits.py logging` on the radio's own 2.12.6 radio.yml, lint it, send it | rc-config `scripts/step7/radio_edits.py` |
 | Claude | With the logs: `scripts/telemetry_log.py ... --write` per plane, rebuild docs + print | rc-config README item 13 |
-| Claude | With the owner's sheet check: fix label positions in `docs/sheets/<radio>/layout.yml`, rebuild print | rc-config README item 14 |
 | Claude | After the upgrade: commit the rewrite as-is, diff it against the stand-ins, then, after the telemetry bench, step 7 with `scripts/step7/` (one PR per plane/radio in CHANGE-PLAN's "Order of the step-7 PRs"; the Cub and Timber X PRs fix item 12's battery widgets; bench check each) | rc-config README step 7, `scripts/step7/README.md` |
-| Claude | After step 6: helis | rc-config README step 9 |
+| Claude | After step 7: helis. Prepared 2026-12-12 (`scripts/step7/heli.py`, rehearsed, rc-config PR #36); open design points for the owner in CHANGE-PLAN §6 | rc-config README step 9 |
 | Owner | Web app: where the sheet code goes public (edgetx-lint or a new repo); generic fallback sheet for undrawn radios; which radios next | `docs/WASM.md` → open decisions |
 | Claude | Web app, once its gates are met: WebAssembly size, rc-config sheet-code split, Pyodide vs port, site, release packaging | `docs/WASM.md` → next steps |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
