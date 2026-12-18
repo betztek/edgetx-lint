@@ -84,6 +84,7 @@ Read this and `CLAUDE.md` before starting work in a new session. Last updated
 | Claude | After step 7: helis. Prepared 2026-12-12 (`scripts/step7/heli.py`, rehearsed, rc-config PR #36); open design points for the owner in CHANGE-PLAN §6 | rc-config README step 9 |
 | Owner | Web app: where the sheet code goes public (edgetx-lint or a new repo); generic fallback sheet for undrawn radios; which radios next | `docs/WASM.md` → open decisions |
 | Claude | Web app, once its gates are met: WebAssembly size, rc-config sheet-code split, Pyodide vs port, site, release packaging | `docs/WASM.md` → next steps |
+| Owner | Sound-file tool (list used sounds, preview the 8 English voices, export a `SOUNDS/en` zip): todo only; scope sign-off before any work | `docs/WASM.md` → "Idea: sound-file tool" |
 | Claude | With step 7: blocking `simulate` leg per rebuilt model in rc-config CI; a scenario change goes in the same PR as a value change (e.g. bench-set elevator compensation) | step 9 above, rc-config `sim/README.md` |
 
 ## EdgeTX 2.12.6 and 2.11.9 (2026-12-06)

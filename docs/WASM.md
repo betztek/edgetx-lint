@@ -43,6 +43,25 @@ site itself is not started, on purpose (see "Gates").
   with drawings as upgrades. Without it, the site is niche.
 - **Which radios next**, if any beyond the two.
 
+## Idea: sound-file tool (todo only, not started)
+
+Proposed by the owner, 2026-12-18; recorded as a todo, no design yet.
+**Needs the owner's sign-off on scope before any work**: it widens the web
+app beyond setup sheets, and it serves the owner's own radios too (see
+"Decisions so far").
+
+- **What's used:** list every sound file the models and radio play (Play
+  Track special and global functions, model-name folders, the radio's own
+  `SYSTEM` alerts), with the models and functions that use each, read
+  through `describe`, never JavaScript YAML parsing. Flag files missing
+  from the SD card.
+- **Preview and mix:** play the same file side by side in each of the 8
+  English voices in EdgeTX's `edgetx-sdcard-sounds` v2.12.3 (`sounds.json`:
+  en-GB Libby, Ryan, GLaDOS; en-IE Emily; en-US Guy, Joshua Bardwell,
+  Michelle, Sara), streamed from that repo.
+- **Pick and export:** choose a voice per file, download one `SOUNDS/en`
+  zip to copy onto the SD card.
+
 ## Next steps when the gates are met, in order
 
 1. ~~**Size.**~~ Done 2026-12-12 (see "Size" below): one UI language
