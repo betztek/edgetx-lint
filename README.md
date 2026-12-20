@@ -6,6 +6,10 @@ misread.
 
 Community tool, not affiliated with the EdgeTX project.
 
+A clean lint means EdgeTX reads every setting as written, not that the
+settings are right for your aircraft. It doesn't replace a bench check with
+the props off before flying.
+
 ## Why
 
 EdgeTX never rejects a bad key. In `radio/src/storage/yaml/yaml_parser.cpp`
