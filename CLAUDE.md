@@ -7,22 +7,30 @@ Mistakes here reach real aircraft: betztek/rc-config gates its model changes
 on this linter, so a false "clean" can put a broken config on a plane. When
 in doubt, report a finding rather than hide one.
 
-Conventions: betztek/dev-conventions `CONVENTIONS.md`. This file wins where
-they differ.
+Conventions: betztek/dev-conventions `CONVENTIONS.md` @ `cf6ef29`. This file
+wins where they differ.
 
 ## Session start
 
 1. `git pull`. Read `docs/STATUS.md` (the only task list).
-2. List open PRs in both repos: `gh api
+2. Run the tests against the latest release and report the result:
+   `scripts/install.sh latest && python3 tests/run_tests.py --bin-dir
+   ~/.local/edgetx-lint/bin`. If `main` has backend changes since that
+   release, goldens can differ: build from source instead (Build & test).
+3. List open PRs in both repos: `gh api
    'repos/betztek/edgetx-lint/pulls?state=open' --jq '.[]|[.number,.title]|@tsv'`
    (same for `betztek/rc-config`). Report each that isn't Dependabot's, with
    its `ci-ok` state on the current head, before other work. A PR that only
    updates STATUS can't be tracked in STATUS, so it may show up only there.
-3. Repo hygiene: `gh api repos/betztek/edgetx-lint --jq .delete_branch_on_merge`
-   must be `true`. List branches with commits not on `main` and no open PR
-   (stranded work). Report either under "Needs you"; don't touch other
-   sessions' branches.
-4. Propose the next step from STATUS.
+4. Repo hygiene: `gh api repos/betztek/edgetx-lint --jq
+   '[.delete_branch_on_merge,.allow_squash_merge,.allow_rebase_merge]|@tsv'`
+   must be `true false false`. List branches with commits not on `main` and no
+   open PR. Before calling one stranded, check for a merged PR from it (`gh api
+   'repos/betztek/edgetx-lint/pulls?state=closed&head=betztek:<branch>' --jq
+   '.[]|select(.merged_at)|.head.sha'`): that SHA equal to the branch tip means
+   clutter, not stranded work. Report either under "Needs you"; don't touch
+   other sessions' branches.
+5. Propose the next step from STATUS.
 
 ## Hard constraints
 
@@ -83,11 +91,8 @@ Pocket ~40 s. Build one (radio, tag) at a time: two builds of the same
 Prefer the prebuilt release in cloud sessions: `scripts/install.sh latest`.
 Build from source only when changing the backend.
 
-WebAssembly (experimental, `docs/WASM.md`, CI job `wasm`):
-`scripts/build-wasm.sh RADIO [EDGETX_SRC]` with Emscripten 7.0.3 on PATH
-builds a Node and a browser flavour into `dist-wasm/`; same tests via
-`run_tests.py --bin-dir dist-wasm/node`, browser check via `wasm/compare.js`.
-A setup-sheet web app is planned there; read its gates before starting it.
+WebAssembly (experimental, CI job `wasm`): build, test and the planned web
+app's gates are in `docs/WASM.md`; read the gates before starting the app.
 
 Releases, new EdgeTX versions, rc-config's CI: `docs/MAINTAINING.md`.
 
@@ -109,12 +114,15 @@ edgetx-lint list
 - The owner works from a phone. Claude runs every command and does all git
   work. Replies open with a numbered "Needs you" list when the owner must act.
   Ask for approvals as short yes/no lists; letter sets of proposals (A, B, C).
-- Before starting a task, state its "done when" and the command that proves
-  it. Report the command and its output as evidence.
+- Before starting a task, state its "done when" and how it will be verified
+  (a command where possible). Report the command and its output as evidence.
+- Also use what you changed the way a user would (run `check`/`describe`/
+  `simulate` on a fixture, or the Action in CI) and put what you saw in the
+  PR. Anything that turns up gets a red/green test.
 - Anything only the owner can do goes in `docs/STATUS.md` → Owner, with steps.
-- Red-green TDD for linter rules: a fixture that shows the problem first (see
-  it fail for the right reason), then the code. Expected findings come from
-  EdgeTX's source or behavior, never from our own output.
+- Use red/green TDD for linter rules and describe/simulate facts: a fixture
+  that shows the problem, failing for the expected reason, before the code.
+  Where it doesn't fit, say why in the commit.
 - Never guess EdgeTX behavior. Cite the source file or upstream PR, or mark it
   assumed.
 - Owner answers that matter later go into a file, marked `(owner, YYYY-MM-DD)`.
@@ -123,13 +131,23 @@ edgetx-lint list
 
 ## Git
 
-- One branch per session; PR into `main`. Never push to `main` (the ruleset
-  also refuses it).
+- Default branch: `main`, the only protected branch (the ruleset requires a PR
+  and `ci-ok`). Never push to it.
+- One branch per session; PR into `main`.
 - After the first pushed commit, open a draft PR: `gh api
   repos/betztek/edgetx-lint/pulls -f title=<intent> -f head=<branch> -f base=main
   -f body=<done when + proof command> -F draft=true`. A one-commit change gets
   a normal PR instead.
-- Done and checks pass: mark it ready (`gh api -X POST
+- PR body, for a phone: one or two sentences on what changes and why, then
+  "Needs you" if any, then the proof. Put the rest in `<details><summary>Claude's
+  notes</summary> … </details>`.
+- Complex or risky PR (hard to follow from the diff): publish a private
+  claude.ai HTML artifact explaining it and link it from the PR body.
+- Risky diff (a new rule, a version gate, anything that could turn a finding
+  into "clean"): get a review from a subagent with no conversation context,
+  against the spec, style skipped, on another Claude model at least as capable
+  if one is available. Fix real defects; list hypotheticals for the owner.
+- Tests pass before a PR is marked ready. Done: mark it ready (`gh api -X POST
   repos/betztek/edgetx-lint/pulls/<n>/ccr/ready_for_review`) and ask the owner
   to approve. Abandoned: close it with a one-line reason as a comment.
 - Claude merges after the owner approves ("merge #N"), with a merge commit,
@@ -144,7 +162,18 @@ edgetx-lint list
 ## Status
 
 `docs/STATUS.md` is the only task list. Any commit that finishes or advances
-an item updates it in the same commit. No status in this file.
+an item updates it in the same commit. No status in this file. Keep it under
+about 100 lines: results and history go in the PR body, the commit, or
+`docs/DESIGN.md`.
+
+Public repo: no "For the owner" section in the README.
+
+## Related repos
+
+- betztek/rc-config (private): the main user. Attach it with `add_repo`
+  `access: "read"` only and never copy its files here. Its CI copies
+  `docs/rc-config/lint.yml` (`docs/MAINTAINING.md`); changes there go in
+  rc-config's own PR, from a session in that repo.
 
 ## Environment quirks
 
@@ -155,8 +184,6 @@ an item updates it in the same commit. No status in this file.
   are retired. Use `gh api` (REST): PRs `gh api repos/O/R/pulls -f title=… -f
   head=… -f base=main -F body=@file`; CI `gh api
   repos/O/R/commits/SHA/check-runs`. Watching PRs uses `subscribe_pr_activity`.
-- rc-config: attach it with `add_repo` `access: "read"` only. Never copy its
-  files into this repo.
 - Build deps by hand, if `setup-deps.sh` hangs on `apt-get update` (it has):
   cmake, ninja, g++, clang are usually installed; add
   `ln -sf /usr/lib/llvm-18/lib/libclang.so.1 /usr/local/lib/libclang.so`
@@ -166,8 +193,3 @@ an item updates it in the same commit. No status in this file.
   `touch` it and rebuild.
 - Test workflow `run:` scripts with `bash --noprofile --norc -e -o pipefail`,
   not plain `bash`: some bugs only show under `-e` (PR #4).
-
-## Out of scope (later)
-
-Simulator screenshots (upstream PR #7668), macOS/Windows builds, Companion
-codec cross-check (tier 1b, see README).
