@@ -96,8 +96,8 @@ Every difference, by category:
 
 | Category | Count | Explanation |
 |---|---|---|
-| describe.py lists settings after a parse abort | 3 fields, 1 model (2.10.6) | HANDOFF finding 1. The old `model7.yml` parse abort: describe.py shows an internal module, trainer mode and a special function that EdgeTX 2.10.6 never reads. describe shows the module off and carries the `parse-aborted` error. |
-| Legacy GVar numbers on 2.12 | 6 mix weights, 2 models (2.12.5) | HANDOFF finding 3. describe.py shows GV1; EdgeTX 2.12.5 stores 0. describe shows 0 plus `version-trap`. |
+| describe.py lists settings after a parse abort | 3 fields, 1 model (2.10.6) | `DESIGN.md` → "describe: why and design", finding 1. The old `model7.yml` parse abort: describe.py shows an internal module, trainer mode and a special function that EdgeTX 2.10.6 never reads. describe shows the module off and carries the `parse-aborted` error. |
+| Legacy GVar numbers on 2.12 | 6 mix weights, 2 models (2.12.5) | `DESIGN.md` → "describe: why and design", finding 3. describe.py shows GV1; EdgeTX 2.12.5 stores 0. describe shows 0 plus `version-trap`. |
 | describe.py drops mixed channels with default limits | 11 model output sets, 50 channels | New finding 6. describe.py only iterates `limitData` keys present in the file; a mixed channel whose limits are all default is never listed under Outputs. describe lists every mixed channel. |
 | Special-function parameters in the writer's canonical form | 20 (tx16s) | describe's `def` is what the radio writes back (e.g. an extra default field); describe.py shows the file's text. Same setting (`normalized` info in `check`). |
 | Expo 0 % vs none | 21 (pocket) | Representation only: describe.py prints an expo curve of 0 % as `0`, the comparison script as `none`. Same setting. |

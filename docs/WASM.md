@@ -85,7 +85,7 @@ app beyond setup sheets, and it serves the owner's own radios too (see
    them (release assets, and the site to GitHub Pages).
 6. **Versions:** EdgeTX 3.0 once it is stable (it builds for the browser
    upstream already). A new version goes into both CI matrices (`test` and
-   `wasm`; HANDOFF "Adding an EdgeTX version").
+   `wasm`; `MAINTAINING.md` "Adding an EdgeTX version").
 
 ## Spike result (2026-12-06)
 

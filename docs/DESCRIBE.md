@@ -2,7 +2,7 @@
 
 `describe` prints what the radio **loads** from a model, as JSON, for
 documentation generators such as rc-config's `build_docs.py`. It replaces
-rc-config's interim `scripts/describe.py` (see `HANDOFF.md` → "describe: why
+rc-config's interim `scripts/describe.py` (see `DESIGN.md` → "describe: why
 and design" for the reasons).
 
 ```sh
