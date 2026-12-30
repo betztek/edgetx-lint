@@ -184,6 +184,13 @@ Public repo: no "For the owner" section in the README.
   are retired. Use `gh api` (REST): PRs `gh api repos/O/R/pulls -f title=… -f
   head=… -f base=main -F body=@file`; CI `gh api
   repos/O/R/commits/SHA/check-runs`. Watching PRs uses `subscribe_pr_activity`.
+- If `check-runs` returns 403 "Resource not accessible by personal access token"
+  (seen on private rc-config, 2026-12-29), read `ci-ok` through the Actions
+  API: `gh api 'repos/O/R/actions/runs?head_sha=SHA' --jq
+  '.workflow_runs[].id'`, then for each id `gh api
+  repos/O/R/actions/runs/ID/jobs --jq
+  '.jobs[]|[.name,.status,.conclusion]|@tsv'`. No `ci-ok` job listed means
+  unknown, not green.
 - Build deps by hand, if `setup-deps.sh` hangs on `apt-get update` (it has):
   cmake, ninja, g++, clang are usually installed; add
   `ln -sf /usr/lib/llvm-18/lib/libclang.so.1 /usr/local/lib/libclang.so`
