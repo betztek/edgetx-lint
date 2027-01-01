@@ -23,7 +23,7 @@ own status file, not here. Design history: `docs/DESIGN.md`. Procedures
 ## Next
 
 - [ ] With rc-config step 7: as each model's step-7 PR merges there, rc-config
-  gets a blocking `simulate` leg for it; drop `rehearsal` once all have.
+  gets a blocking `simulate` step for it; drop the rehearsal once all have.
   Mirror every change to rc-config's `lint.yml` into `docs/rc-config/lint.yml`
   here (`docs/MAINTAINING.md` → rc-config CI).
 - [ ] Setup-sheet web app, once `docs/WASM.md`'s gates are met (no sooner
