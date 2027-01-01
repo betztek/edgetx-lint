@@ -2,27 +2,35 @@
 # rc-config runs this exact file (header aside); keep both in sync when
 # changing it.
 #
-# - `lint` lints each radio against the EdgeTX version it RUNS TODAY.
-#   Keep it in step with SDCARD.md: after a firmware upgrade, change the
-#   `edgetx` value in the same PR that commits the upgraded files.
-# - `preview` lints the same files against the next EdgeTX release. It never
-#   blocks; version traps show up as annotations before upgrading.
-# - `docs` fails if docs/ is stale (CLAUDE.md: rerun build_docs.py on model or
-#   notes changes and commit the result). It installs the same edgetx-lint
-#   release: build_docs.py takes its facts from `edgetx-lint describe`
-#   (scripts/facts.py), with the EdgeTX version in facts.py's EDGETX, which
-#   must match the `lint` matrix. `facts.py --check-screens` fails on a screen
-#   widget the radio can't load or one pointing at an empty sensor slot.
-# - `rehearsal` runs scripts/step7/rehearse.sh: today's files as stand-ins for
-#   the upgrade target (EdgeTX 2.12.6, EDGETX_TARGET in the step-7 scripts), every step-7 edit, verify.sh, then the sim/ mixer scenarios
-#   (edgetx-lint simulate). It never blocks: it shows whether the step-7 tools
-#   and scenarios still agree after a change (e.g. the step-6 re-saves). Once a
-#   model's step-7 PR merges, a blocking `simulate` leg on the real files
-#   replaces it for that model.
-# - `ci-ok` is the one check that gates merges. It passes only if every `lint`
-#   leg and `docs` passed. Changing a version or adding a radio (one matrix
-#   line in `lint`, optionally in `preview`) changes nothing else. rc-config is
-#   private on a free plan, so GitHub doesn't enforce it; CLAUDE.md → Git does.
+# Two jobs, not one per check: GitHub bills every job as at least one full
+# minute, and each check takes seconds. Every check is its own step with
+# `if: ${{ !cancelled() }}`, so it runs and reports even after an earlier one
+# failed, and any failed step fails its job. Keep both when adding a check, and
+# don't put `continue-on-error` on a step in `ci-ok`.
+#
+# - `ci-ok` is the one check that gates merges: every blocking check is a step
+#   in it. rc-config is private on a free plan, so GitHub doesn't enforce it;
+#   CLAUDE.md → Git does.
+#   - The lint steps lint each radio against the EdgeTX version it RUNS TODAY.
+#     Keep them in step with SDCARD.md: after a firmware upgrade, change the
+#     `edgetx` value in the same PR that commits the upgraded files. It must
+#     match EDGETX in scripts/facts.py (`facts.py --check-ci`).
+#   - `facts.py --check-screens` fails on a screen widget the radio can't load
+#     or one pointing at an empty sensor slot.
+#   - The docs steps fail if docs/ is stale (CLAUDE.md: rerun build_docs.py on
+#     model or notes changes and commit the result). build_docs.py takes its
+#     facts from `edgetx-lint describe`, same edgetx-lint release.
+#   - Each step-7 model PR adds one blocking step here:
+#     `SIM_ONLY=<model> scripts/simulate.sh <radio> <edgetx>`.
+# - `preview` never blocks (its failure shows red but doesn't fail the run):
+#   - the same files against the next EdgeTX release; version traps show up as
+#     annotations before upgrading.
+#   - the step-7 rehearsal, scripts/step7/rehearse.sh: today's files as
+#     stand-ins for the upgrade target (EdgeTX 2.12.6, EDGETX_TARGET in the
+#     step-7 scripts), every step-7 edit, verify.sh, then the sim/ mixer
+#     scenarios (edgetx-lint simulate). It shows whether the step-7 tools and
+#     scenarios still agree after a change. Once a model's step-7 PR merges, its
+#     blocking `simulate` step on the real files replaces it for that model.
 #
 # Verified 2026-12-06 with edgetx-lint v0.3.4 backends built from source:
 # the blocking `lint` legs give 0 errors and 0 warnings, the v2.12.6 previews
@@ -37,87 +45,87 @@ on:
   push:
     branches: [main]
 
+# A new push to a PR cancels that PR's older run. Every push to main gets a
+# group of its own (run_id): in a shared group GitHub would drop a waiting run.
+concurrency:
+  group: lint-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
-  lint:
-    name: ${{ matrix.radio }} on EdgeTX ${{ matrix.edgetx }}
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {radio: tx16s,  edgetx: v2.10.6}
-          - {radio: pocket, edgetx: v2.10.0}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: betztek/edgetx-lint@v0.3.5
-        with:
-          radio: ${{ matrix.radio }}
-          edgetx: ${{ matrix.edgetx }}
-          files: ${{ matrix.radio }}/MODELS/*.yml ${{ matrix.radio }}/RADIO/radio.yml
-          args: --quiet
-
-  preview:
-    name: ${{ matrix.radio }} on EdgeTX ${{ matrix.edgetx }} (upgrade preview)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {radio: tx16s,  edgetx: v2.12.6}
-          - {radio: pocket, edgetx: v2.12.6}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: betztek/edgetx-lint@v0.3.5
-        with:
-          radio: ${{ matrix.radio }}
-          edgetx: ${{ matrix.edgetx }}
-          files: ${{ matrix.radio }}/MODELS/*.yml ${{ matrix.radio }}/RADIO/radio.yml
-          args: --quiet
-
-  docs:
-    name: docs up to date
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python3 -m pip install --quiet pyyaml
-      - name: Install edgetx-lint
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.3.5/scripts/install.sh | bash -s v0.3.5
-          echo "$HOME/.local/edgetx-lint/bin" >> "$GITHUB_PATH"
-      - name: Regenerate docs
-        run: |
-          python3 scripts/facts.py --check-ci
-          python3 scripts/facts.py --check-screens
-          python3 scripts/build_docs.py tx16s
-          python3 scripts/build_docs.py pocket
-      - name: docs/ must match
-        run: git diff --exit-code -- docs/
-
-  rehearsal:
-    name: step-7 rehearsal + mixer scenarios (EdgeTX v2.12.6)
-    runs-on: ubuntu-24.04
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install edgetx-lint
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.3.5/scripts/install.sh | bash -s v0.3.5
-          echo "$HOME/.local/edgetx-lint/bin" >> "$GITHUB_PATH"
-      - run: scripts/step7/rehearse.sh "$RUNNER_TEMP/rehearsal"
-
-  # Single stable merge gate. `preview` and `rehearsal` are deliberately not in needs.
   ci-ok:
     name: ci-ok
-    if: always()
-    needs: [lint, docs]
     runs-on: ubuntu-24.04
     steps:
-      - name: lint=${{ needs.lint.result }} docs=${{ needs.docs.result }}
-        run: test "${{ needs.lint.result }}" = success && test "${{ needs.docs.result }}" = success
+      - uses: actions/checkout@v7
+      - name: Lint tx16s on EdgeTX v2.12.6
+        if: ${{ !cancelled() }}
+        uses: betztek/edgetx-lint@v0.3.5
+        with:
+          radio: tx16s
+          edgetx: v2.12.6
+          files: tx16s/MODELS/*.yml tx16s/RADIO/radio.yml
+          args: --quiet
+      - name: Lint pocket on EdgeTX v2.10.0
+        if: ${{ !cancelled() }}
+        uses: betztek/edgetx-lint@v0.3.5
+        with:
+          radio: pocket
+          edgetx: v2.10.0
+          files: pocket/MODELS/*.yml pocket/RADIO/radio.yml
+          args: --quiet
+
+      - name: Set up Python
+        if: ${{ !cancelled() }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pyyaml
+        if: ${{ !cancelled() }}
+        run: python3 -m pip install --quiet pyyaml
+      - name: Install edgetx-lint
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.3.5/scripts/install.sh | bash -s v0.3.5
+          echo "$HOME/.local/edgetx-lint/bin" >> "$GITHUB_PATH"
+      - name: EdgeTX versions match facts.py
+        if: ${{ !cancelled() }}
+        run: python3 scripts/facts.py --check-ci
+      - name: Screen widgets load
+        if: ${{ !cancelled() }}
+        run: python3 scripts/facts.py --check-screens
+      - name: Build tx16s docs
+        if: ${{ !cancelled() }}
+        run: python3 scripts/build_docs.py tx16s
+      - name: Build pocket docs
+        if: ${{ !cancelled() }}
+        run: python3 scripts/build_docs.py pocket
+      - name: docs/ must match
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code -- docs/
+
+  # Never blocks, so it stays out of `ci-ok`.
+  preview:
+    name: preview (non-blocking)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint pocket on EdgeTX v2.12.6 (upgrade preview)
+        if: ${{ !cancelled() }}
+        uses: betztek/edgetx-lint@v0.3.5
+        with:
+          radio: pocket
+          edgetx: v2.12.6
+          files: pocket/MODELS/*.yml pocket/RADIO/radio.yml
+          args: --quiet
+      - name: Install edgetx-lint
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/betztek/edgetx-lint/v0.3.5/scripts/install.sh | bash -s v0.3.5
+          echo "$HOME/.local/edgetx-lint/bin" >> "$GITHUB_PATH"
+      - name: Step-7 rehearsal + mixer scenarios (EdgeTX v2.12.6)
+        if: ${{ !cancelled() }}
+        run: scripts/step7/rehearse.sh "$RUNNER_TEMP/rehearsal"
